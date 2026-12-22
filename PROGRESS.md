@@ -13,8 +13,8 @@
 - Committed the complete foundation on `main` as `a0e2173` (`Initialize Kinora shared foundation`).
 
 ## Hosting and branches
-- Latest foundation handoff commit `67a78a1` is pushed to `main` on `https://github.com/varshinid-prog/kinora`.
-- Vercel project `kinora` is created and locally linked. Production deployment is ready at `https://kinora-eight-gamma.vercel.app`; live HTML was fetched with Vercel's protection bypass and confirmed to contain the Kinora page and metadata.
+- Latest foundation handoff commit is pushed to `main` on `https://github.com/varshinid-prog/kinora`.
+- Vercel project `kinora` is created and locally linked. Production deployment is ready and publicly reachable at `https://kinora-eight-gamma.vercel.app`; anonymous HTTP returned 200 and the Kinora page and metadata were confirmed. Preview deployments remain protected by Vercel Authentication.
 - Public runtime variables are configured in Development, Preview, and Production. `NEXT_PUBLIC_SITE_URL` points at the production alias.
 - Vercel Git auto-deploy is not connected: the Vercel account needs GitHub added as a login connection before the repository can be linked. CLI deployment works.
 - Feature branches `feature/movement-engine` and `feature/platform` are pushed from the latest foundation handoff commit. No developer workstream has started or been assigned.
