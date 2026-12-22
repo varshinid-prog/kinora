@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.vercel/
+out/
+coverage/
+.env*
+!.env.example
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+playwright-report/
+test-results/
+supabase/.temp/
+supabase/.branches/

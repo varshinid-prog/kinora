@@ -1,0 +1,38 @@
+# Architecture
+
+## System overview
+```mermaid
+flowchart LR
+  UI[Next.js portals and studio] -->|typed contracts| Engine[Browser movement session]
+  Cam[Camera stream] --> Pose[MediaPipe pose adapter]
+  Pose --> Frames[PoseFrame / confidence]
+  Frames --> Bio[Pure biomechanics and phase assessment]
+  Bio --> View[Canvas overlay and procedural twin]
+  Bio --> Summary[SessionSummary]
+  UI --> Services[Platform service interfaces]
+  Services --> Auth[Supabase Auth]
+  Services --> DB[(Supabase PostgreSQL + RLS)]
+  Summary --> Services
+```
+
+## Boundaries and data flow
+`app/` contains route composition and server-renderable shell. Browser camera, MediaPipe, canvas and WebGL are client-only modules, loaded dynamically with SSR disabled where required. `lib/pose` adapts MediaPipe outputs into `PoseFrame`; it does not leak vendor types. `lib/biomechanics` is pure TypeScript and owns angle, confidence, compensation and phase logic. `lib/motion` records/interpolates pose-only frames. `lib/twin` calibrates proportions and maps segment orientations to procedural joints/bones. Components consume contracts and callbacks. `lib/services` owns persistence use cases; `lib/supabase` owns clients and never enters movement modules.
+
+The platform provides a validated `ExercisePrescription`, optional `ReferenceMotion`, and optional `DigitalTwinProfile` to a `LiveExerciseSession`. Pose frames produce metrics and events; low tracking confidence pauses phase advancement; session end produces `SessionSummary`, persisted by a service. Raw video remains local and is never sent to backend.
+
+## Camera, analysis and visualisation
+Use `getUserMedia`, explicitly handle denied/unavailable camera, unsupported browser and model load errors, and stop tracks/requestAnimationFrame on teardown. Keep inference independent of UI animation. Image landmarks are normalised to top-left origin; display mirroring is a renderer transform, never an anatomical relabel. World landmarks remain explicitly estimated. Smooth short-term jitter without hiding persistent deviations. Assessment has visible ready/limited/lost status and abstains when required landmarks fail confidence.
+
+Biomechanics uses aspect-corrected image-space or cautiously interpreted world-space measures per exercise/view. Front abduction and side flexion are guided views. Validate degenerate vectors. Compare by movement phase, not raw frame index. User-specific limits stay in prescription. Procedural twin uses calibrated relative lengths, not absolute dimensions. The 2D projected target overlay and 3D twin are separate representations and must not be described as full AR.
+
+## Backend and security
+Supabase Auth identifies accounts; a protected profile role references therapist/patient identity. RLS policies enforce patient ownership and therapist assignment. Never accept a client-provided role as authority or expose service keys. `lib/supabase/client.ts` and `server.ts` create SSR-aware clients only when public URL and publishable key are configured; otherwise they return null. Validate service inputs at boundaries (Zod schemas in `types/contracts.ts` begin the shared validation surface). Store motion data as bounded pose-only JSONB; enforce frame limits. The Kinora Mumbai project exists and the foundation migration is applied. User-facing sign-in, role provisioning and redirect/email configuration are not complete.
+
+## Errors and performance
+Represent camera/model/tracking/persistence failures as explicit states; let users retry where safe. A save failure must retain an actionable unsaved-session state. Use refs/canvas for frame rendering, throttle noncritical UI updates, reserve camera/canvas aspect ratio, lazy-load 3D and dispose GPU resources. Avoid decorative motion during inference. Test reduced motion and representative mobile widths.
+
+## Deployment and fallback
+One Next.js deployment on Vercel, Supabase hosted database, HTTPS required for camera outside localhost. The app must run without credentials during foundation. If MediaPipe or WebGL fails, explain unavailability; do not silently substitute fake motion. The fallback for schedule pressure is genuine shoulder abduction with guided view, robust confidence pause and phase counting; defer other exercises, DTW, AI summaries and sophisticated retargeting.
+
+## Limitations and research
+Monocular pose estimates and 2D projection are view-dependent, not clinical measurements. The prototype cannot measure pain, forces, muscle activity, tissue damage, or safety. Thresholds require clinician configuration and are not clinically validated. Advanced arbitrary-view alignment and DTW are research/stretch work, not assumed implementation.
