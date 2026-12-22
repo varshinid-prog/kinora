@@ -2,6 +2,12 @@
 
 Foundation currently tests Zod contract acceptance/rejection. It does not establish clinical effectiveness or safety.
 
+## Platform foundation status
+- `lib/auth/roles.test.ts` covers accepted database roles, role-to-route mapping and cross-role workspace denial.
+- `lib/auth/credentials.test.ts` covers email/password input bounds and invalid values.
+- Production-start smoke checks confirmed the public login route responds and unauthenticated therapist/patient routes redirect to sign-in.
+- Supabase currently has no Auth users. Signed-in routing, account provisioning and multi-user RLS denial still need fictional test accounts before those behaviors can be exercised end-to-end.
+
 ## Required layers
 - Pure movement unit tests: vector/angle math, zero vectors, elbow convention, coordinate/mirror conventions, shoulder relative orientation, confidence, thresholds and each compensation rule.
 - Deterministic synthetic landmark sequences: neutral, raising/target/lowering, incomplete cycle, jitter, torso lean, elbow flexion and missing/occluded joint.
