@@ -12,14 +12,17 @@
 - Configured Git remote `origin` to `https://github.com/varshinid-prog/kinora.git`; remote was confirmed empty before initial push.
 - Committed the complete foundation locally on `main` as `934c00e` (`Initialize Kinora shared foundation`).
 
-## Pending / blocked
-- Push is blocked: the credential Git used was rejected because it lacks GitHub's `workflow` scope needed to push `.github/workflows/ci.yml`. Remote remains empty; local commit is intact. After refreshing GitHub auth with `workflow` scope, push `main`, verify remote SHA, then create and push both workstream branches. Never force-push.
-- Vercel CLI 69.7.0 is available via `npx`, but `vercel whoami` reports logged out. User needs to complete `npx vercel@latest login`; no project was created or deployment made.
+## Hosting and branches
+- Foundation commit `a0e2173ae1a6b3b5d79827d29e80e14d8a1eeb2a` is pushed to `main` on `https://github.com/varshinid-prog/kinora`.
+- Vercel project `kinora` is created and locally linked. Production deployment is ready at `https://kinora-eight-gamma.vercel.app`; live HTML was fetched with Vercel's protection bypass and confirmed to contain the Kinora page and metadata.
+- Public runtime variables are configured in Development, Preview, and Production. `NEXT_PUBLIC_SITE_URL` points at the production alias.
+- Vercel Git auto-deploy is not connected: the Vercel account needs GitHub added as a login connection before the repository can be linked. CLI deployment works.
+- Feature branches `feature/movement-engine` and `feature/platform` still need to be created from the final foundation commit.
 - No Supabase users are provisioned. Login UX, invitation flow, trusted role provisioning, email/redirect settings and real RLS isolation tests remain for the platform workstream.
 
 ## Known limitations
 - Supabase migration was applied through authenticated MCP because Supabase CLI could not create `~/.supabase` in this sandbox. Remote schema/migration catalog is verified; cross-user RLS behavior needs safe fictional accounts.
-- No Vercel project, GitHub integration, deployment URL or production variables are configured yet.
+- Supabase Auth Site URL and redirect allowlist still need the deployment origin and local origin; configure only after deciding account provisioning and email delivery.
 - The foundation page remains intentionally minimal. No movement feature, patient portal or therapist portal is claimed as implemented.
 - Local folder remains `/Users/varshinid/Downloads/rehabtwin` to preserve the active Codex workspace; an optional rename to `kinora` can be done later.
 
@@ -29,5 +32,5 @@
 - Final `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` (6 passed), `npm run build`, and `npm audit` (0 vulnerabilities) passed after the rename and Supabase helper changes.
 - Production local smoke check served branded page, manifest and 1200×630 PNG preview; browser confirmed Kinora metadata and no horizontal overflow at 320px and 1440px.
 - `.env.local`, `node_modules`, `.next`, `.vercel`, `supabase/.temp` and `supabase/.branches` are ignored.
-- GitHub repository `varshinid-prog/kinora` is public, empty at inspection, default branch `main`, connected account has push permission.
+- GitHub repository `varshinid-prog/kinora` is public, default branch `main`; local git could not update remote tracking metadata because the workspace policy restricts `.git` writes. Remote verification used `git ls-remote`.
 - Development-server watcher limits may produce `EMFILE` in this sandbox; the user separately confirmed local Mac dev server works. Do not alter its normal `next dev` script for the sandbox.
