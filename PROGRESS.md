@@ -10,14 +10,14 @@
 - Applied migration `20261222175738_kinora_foundation`; confirmed nine tables, expected constraints, all RLS enabled, and remote migration history.
 - Added implementation-ready Developer 1/2 prompts, explicit pseudocode integration examples, and GitHub Actions CI workflow.
 - Configured Git remote `origin` to `https://github.com/varshinid-prog/kinora.git`; remote was confirmed empty before initial push.
-- Committed the complete foundation locally on `main` as `934c00e` (`Initialize Kinora shared foundation`).
+- Committed the complete foundation on `main` as `a0e2173` (`Initialize Kinora shared foundation`).
 
 ## Hosting and branches
-- Foundation commit `a0e2173ae1a6b3b5d79827d29e80e14d8a1eeb2a` is pushed to `main` on `https://github.com/varshinid-prog/kinora`.
+- Latest foundation handoff commit `67a78a1` is pushed to `main` on `https://github.com/varshinid-prog/kinora`.
 - Vercel project `kinora` is created and locally linked. Production deployment is ready at `https://kinora-eight-gamma.vercel.app`; live HTML was fetched with Vercel's protection bypass and confirmed to contain the Kinora page and metadata.
 - Public runtime variables are configured in Development, Preview, and Production. `NEXT_PUBLIC_SITE_URL` points at the production alias.
 - Vercel Git auto-deploy is not connected: the Vercel account needs GitHub added as a login connection before the repository can be linked. CLI deployment works.
-- Feature branches `feature/movement-engine` and `feature/platform` still need to be created from the final foundation commit.
+- Feature branches `feature/movement-engine` and `feature/platform` are pushed from the latest foundation handoff commit. No developer workstream has started or been assigned.
 - No Supabase users are provisioned. Login UX, invitation flow, trusted role provisioning, email/redirect settings and real RLS isolation tests remain for the platform workstream.
 
 ## Known limitations
@@ -28,9 +28,8 @@
 
 ## Verification
 - Node 24.18.0; npm 11.16.0; Git 2.52.0.
-- `npm install`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and `npm audit` (0 vulnerabilities) passed before the final rename/Supabase-helper additions; rerun before commit.
-- Final `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` (6 passed), `npm run build`, and `npm audit` (0 vulnerabilities) passed after the rename and Supabase helper changes.
+- Latest verification: `npm run typecheck`, `npm run lint`, `npm test` (6 passed), and `npm run build` passed after the hosting handoff updates. Earlier `npm ci` and `npm audit` passed after the rename and Supabase helper changes.
 - Production local smoke check served branded page, manifest and 1200×630 PNG preview; browser confirmed Kinora metadata and no horizontal overflow at 320px and 1440px.
 - `.env.local`, `node_modules`, `.next`, `.vercel`, `supabase/.temp` and `supabase/.branches` are ignored.
-- GitHub repository `varshinid-prog/kinora` is public, default branch `main`; local git could not update remote tracking metadata because the workspace policy restricts `.git` writes. Remote verification used `git ls-remote`.
+- GitHub repository `varshinid-prog/kinora` is public, default branch `main`; `git ls-remote` confirmed `main` and both feature branches point to the latest commit.
 - Development-server watcher limits may produce `EMFILE` in this sandbox; the user separately confirmed local Mac dev server works. Do not alter its normal `next dev` script for the sandbox.
