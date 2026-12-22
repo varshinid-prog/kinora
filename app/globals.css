@@ -60,6 +60,57 @@ h1 em::after { content: ""; position: absolute; z-index: -1; left: -.08em; right
 .platform-state-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: 1.25rem; }
 .quiet-link { display: inline-flex; min-height: 44px; align-items: center; color: var(--teal); font-weight: 700; text-underline-offset: .2em; }
 .loading-note { margin-block: auto; color: var(--ink-soft); }
+.workspace-heading { display: flex; align-items: end; justify-content: space-between; gap: 2rem; padding-block: clamp(3.5rem, 8vh, 5.5rem) 2.5rem; }
+.workspace-heading h1, .workflow-page h1 { max-width: 850px; font-size: clamp(2.8rem, 7vw, 5rem); }
+.workspace-heading .primary-link { flex: 0 0 auto; margin: 0 0 .3rem; }
+.metric-strip { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--line); margin-bottom: 2.5rem; }
+.metric-strip > div { display: grid; gap: .35rem; padding: 1.1rem 1.25rem 1.1rem 0; }
+.metric-strip > div + div { padding-left: 1.25rem; border-left: 1px solid var(--line); }
+.metric-strip span, .row-meta { color: var(--ink-soft); font-size: .76rem; }
+.metric-strip strong { font: 400 1.75rem/1.15 Georgia, "Times New Roman", serif; }
+.workspace-section { margin-block: 2.5rem; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.section-heading .eyebrow { margin-bottom: .3rem; }
+.section-heading h2, .workspace-columns h2 { margin: 0; font: 400 clamp(1.55rem, 3vw, 2rem)/1.2 Georgia, "Times New Roman", serif; letter-spacing: -.025em; }
+.data-list { border-top: 1px solid var(--line); }
+.data-row { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 1px solid var(--line); padding: .9rem .15rem; text-decoration: none; }
+a.data-row:hover { background: rgb(220 235 229 / 38%); }
+.row-main { min-width: 0; display: grid; gap: .15rem; }
+.row-main strong, .compact-row strong { font-size: .93rem; }
+.row-main small, .compact-row span { color: var(--ink-soft); font-size: .79rem; }
+.row-meta { display: flex; align-items: center; gap: .65rem; text-align: right; }
+.workspace-columns { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 5vw, 5rem); }
+.workspace-columns .workspace-section { min-width: 0; }
+.compact-row { display: grid; gap: .12rem; border-top: 1px solid var(--line); padding: .9rem 0; }
+.muted-copy { color: var(--ink-soft); font-size: .9rem; }
+.empty-inline { border-top: 1px solid var(--line); padding: 1.5rem 0; }
+.empty-inline h2 { margin: 0 0 .4rem; font: 400 1.65rem/1.2 Georgia, "Times New Roman", serif; }
+.empty-inline p { color: var(--ink-soft); }
+.workflow-page { width: min(100%, 760px); padding-block: 2.5rem 4rem; }
+.workflow-page > .eyebrow { margin-top: 2.6rem; }
+.workflow-page > .platform-lede { margin-bottom: 2rem; }
+.workflow-form { display: grid; gap: 1.2rem; margin-top: 1.5rem; }
+.workflow-field { display: grid; gap: .4rem; color: var(--ink); font-size: .84rem; font-weight: 700; }
+.workflow-field input, .workflow-field textarea, .workflow-field select { width: 100%; min-height: 46px; border: 1px solid #9eaea8; border-radius: var(--radius); padding: .65rem .75rem; color: var(--ink); background: var(--surface); font: inherit; font-weight: 400; }
+.workflow-field textarea { resize: vertical; }
+.workflow-field small { color: var(--ink-soft); font-size: .75rem; font-weight: 400; }
+.workflow-field input:focus-visible, .workflow-field textarea:focus-visible, .workflow-field select:focus-visible { outline: 3px solid #b45b31; outline-offset: 3px; }
+.form-group { display: grid; gap: 1rem; min-width: 0; border: 0; border-top: 1px solid var(--line); padding: 1.1rem 0 0; margin: .7rem 0; }
+.form-group legend { padding: 0 .65rem 0 0; font: 400 1.4rem Georgia, "Times New Roman", serif; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.rule-list { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem 1rem; }
+.check-field { display: flex; align-items: start; gap: .6rem; color: var(--ink-soft); font-size: .84rem; }
+.check-field input { width: 18px; height: 18px; flex: 0 0 auto; accent-color: var(--teal); }
+.platform-note { display: grid; gap: .35rem; border-left: 3px solid var(--teal); padding: .85rem 1rem; background: var(--teal-soft); color: var(--ink-soft); font-size: .85rem; }
+.platform-note strong { color: var(--ink); }
+.form-message { margin: 0; border-left: 3px solid #a7492b; padding: .8rem 1rem; background: #fffefa; color: #78331f; }
+.profile-subhead { margin-top: 3rem; }
+.patient-exercise { display: flex; justify-content: space-between; align-items: center; gap: 2rem; border-bottom: 1px solid var(--line); padding: 1.25rem .15rem; }
+.patient-exercise h3 { margin: 0; font: 400 1.45rem Georgia, "Times New Roman", serif; }
+.patient-exercise p { max-width: 650px; color: var(--ink-soft); }
+.patient-exercise .prescription-meta { color: var(--ink); font-weight: 700; font-size: .82rem; }
+.patient-metrics { grid-template-columns: repeat(3, 1fr); }
+.form-grid + .muted-copy { margin: -.4rem 0 0; font-size: .78rem; }
 .principle { margin-top: auto; display: grid; grid-template-columns: 150px 1fr; gap: .8rem 2rem; border-top: 1px solid var(--line); padding: 2.1rem 0 2.5rem; }
 .principle-index { padding-top: .5rem; color: var(--teal); }
 blockquote { margin: 0; max-width: 650px; font: 400 clamp(1.6rem, 3vw, 2.45rem)/1.18 Georgia, "Times New Roman", serif; letter-spacing: -.035em; }
@@ -67,4 +118,5 @@ blockquote { margin: 0; max-width: 650px; font: 400 clamp(1.6rem, 3vw, 2.45rem)/
 footer { min-height: 57px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--line); color: #61716d; letter-spacing: .055em; font-size: .62rem; }
 footer a { text-decoration: none; font-weight: 600; }
 @media (max-width: 600px) { .foundation, .auth-page, .platform-page { width: min(100% - 2rem, 1160px); } .topbar, .auth-header, .platform-header { min-height: 70px; } .phase { font-size: .56rem; } .intro { padding-block: 4.4rem 4rem; } .auth-main { padding-block: 4rem 3rem; } .auth-main h1, .platform-state h1 { font-size: clamp(2.4rem, 12vw, 3.5rem); } .desktop-break { display: none; } .principle { grid-template-columns: 1fr; gap: .8rem; padding-top: 1.5rem; } .principle > p { grid-column: 1; } footer { align-items: flex-start; justify-content: center; flex-direction: column; padding-block: 1rem; } .auth-footer, .platform-footer { align-items: flex-start; flex-direction: column; } .platform-header { flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; padding-block: .75rem; } .platform-role { order: 3; width: 100%; margin-left: 0; padding-bottom: .15rem; } .platform-user { gap: .1rem; font-size: .75rem; } .platform-user .text-button { padding-inline: .35rem; } .platform-intro { padding-block: 4.4rem 3.5rem; } .platform-intro h1 { font-size: clamp(2.8rem, 12vw, 4rem); } .platform-empty { grid-template-columns: 1fr; gap: .65rem; } .platform-empty .principle-index { grid-row: auto; } }
+@media (max-width: 700px) { .workspace-heading { align-items: flex-start; flex-direction: column; padding-block: 3.2rem 2rem; gap: 1.2rem; } .workspace-heading .primary-link { margin: 0; } .metric-strip { grid-template-columns: 1fr 1fr; } .metric-strip > div { padding: .9rem .5rem .9rem 0; } .metric-strip > div + div { padding-left: .8rem; } .metric-strip > div:nth-child(3) { border-left: 0; padding-left: 0; } .workspace-columns { grid-template-columns: 1fr; gap: 0; } .data-row { align-items: flex-start; gap: .75rem; } .row-meta { flex: 0 0 auto; max-width: 40%; flex-wrap: wrap; justify-content: end; } .workflow-page { padding-top: 1.5rem; } .form-grid, .rule-list { grid-template-columns: 1fr; } .patient-exercise { align-items: flex-start; flex-direction: column; gap: .2rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

@@ -1,23 +1,12 @@
-import { PlatformAccessState } from "@/components/ui/platform-access-state";
+import Link from "next/link";
 import { PlatformHeader } from "@/components/ui/platform-header";
+import { PlatformAccessState } from "@/components/ui/platform-access-state";
 import { requirePlatformRole } from "@/lib/supabase/account";
+import { getPatientPortal } from "@/lib/services/workflows";
 
 export default async function PatientWorkspace() {
   const account = await requirePlatformRole("patient");
-  if (account.status !== "ready") return <main className="platform-page"><PlatformAccessState state={account} retryPath="/patient" /></main>;
-
-  return <main className="platform-page">
-    <PlatformHeader role="patient" displayName={account.displayName} />
-    <section className="platform-intro" aria-labelledby="workspace-title">
-      <p className="eyebrow">KINORA · YOUR WORKSPACE</p>
-      <h1 id="workspace-title">Movement, at a pace guided by your physiotherapist.</h1>
-      <p className="platform-lede">Your patient account is verified. This foundation does not yet load exercise assignments or movement sessions.</p>
-    </section>
-    <section className="platform-empty" aria-labelledby="assignment-title">
-      <span className="principle-index">WORKSPACE STATUS</span>
-      <h2 id="assignment-title">No exercise assignment is loaded.</h2>
-      <p>Your physiotherapist will provide approved exercises when the assignment workflow is available. Follow their current instructions and contact them with questions.</p>
-    </section>
-    <footer className="platform-footer"><span>PATIENT ACCESS · VERIFIED PROFILE</span><span>You can stop any exercise and contact your physiotherapist if you feel discomfort.</span></footer>
-  </main>;
+  if (account.status !== "ready") return <main className="platform-page"><PlatformAccessState state={account} retryPath="/patient"/></main>;
+  const result = await getPatientPortal(account.id);
+  return <main className="platform-page"><PlatformHeader role="patient" displayName={account.displayName}/><section className="workspace-heading"><div><p className="eyebrow">KINORA · YOUR WORKSPACE</p><h1>Movement, at a pace guided by your physiotherapist.</h1><p className="platform-lede">Your approved exercise instructions and activity, in one place.</p></div></section>{!result.ok ? <section className="platform-state" role="alert"><h2>Workspace unavailable</h2><p>Kinora could not load your exercise plan. Please retry.</p><Link className="quiet-link" href="/patient">Retry</Link></section> : !result.value.patient ? <section className="empty-inline"><h2>Your account is not linked to a patient record yet.</h2><p>Please contact your physiotherapist or Kinora administrator. Your account is secure and no patient information is exposed.</p></section> : <><section className="metric-strip patient-metrics" aria-label="Your movement profile"><div><span>Active exercises</span><strong>{result.value.prescriptions.length}</strong></div><div><span>Calibration</span><strong>{result.value.patient.calibrationDate ? "Ready" : "Pending"}</strong></div><div><span>Recent sessions</span><strong>{result.value.sessions.length}</strong></div></section><section className="workspace-section"><div className="section-heading"><div><p className="eyebrow">YOUR PLAN</p><h2>Assigned exercises</h2></div></div>{result.value.prescriptions.length ? <div className="data-list">{result.value.prescriptions.map((item) => <article className="patient-exercise" key={item.id}><div><h3>{item.exercise?.title ?? "Exercise plan"}</h3><p>{item.patientInstructions || item.exercise?.instructions}</p>{item.constraints && <p className="prescription-meta">{item.constraints.sets} sets · {item.constraints.repetitions} repetitions · target {item.constraints.targetMinDegrees}–{item.constraints.targetMaxDegrees}° · limit {item.constraints.prescribedMaxDegrees}°</p>}</div><Link className="quiet-link" href={`/patient/exercises/${item.id}`}>Review exercise →</Link></article>)}</div> : <p className="muted-copy">No active exercises have been assigned. Contact your physiotherapist for guidance.</p>}</section><aside className="platform-note"><strong>Live movement assessment is not available yet.</strong><span>Your exercise details are ready to review. Kinora will show a live start option once the movement engine and camera workflow are integrated.</span></aside><section className="workspace-section"><div className="section-heading"><div><p className="eyebrow">YOUR ACTIVITY</p><h2>Recent sessions</h2></div></div>{result.value.sessions.length ? <div className="data-list">{result.value.sessions.map((session) => <article className="data-row" key={session.id}><span className="row-main"><strong>{new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(session.startedAt))}</strong><small>{session.completedRepetitions} completed repetitions{session.reportedDiscomfort ? " · discomfort reported" : ""}</small></span></article>)}</div> : <p className="muted-copy">Session history will appear after a live exercise session is available.</p>}</section></>}<footer className="platform-footer"><span>PATIENT ACCESS · VERIFIED PROFILE</span><span>Stop movement if you feel discomfort and contact your physiotherapist.</span></footer></main>;
 }

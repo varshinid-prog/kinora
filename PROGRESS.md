@@ -37,3 +37,11 @@
 - `.env.local`, `node_modules`, `.next`, `.vercel`, `supabase/.temp` and `supabase/.branches` are ignored.
 - GitHub repository `varshinid-prog/kinora` is public, default branch `main`; `git ls-remote` confirmed `main` and both feature branches point to the latest commit.
 - Development-server watcher limits may produce `EMFILE` in this sandbox; the user separately confirmed local Mac dev server works. Do not alter its normal `next dev` script for the sandbox.
+
+## Developer 2 milestone 2 — patient and prescription workflow
+- Added therapist-owned patient create/edit flows with affected side and bounded rehabilitation notes. Account linkage remains administrator managed by database policy and trigger.
+- Added shoulder abduction authoring and assignment with client/server validation, patient instructions, prescribed range, tempo and movement quality rules. The saved exercise and active prescription are persisted through authenticated Supabase SSR under existing RLS.
+- Added therapist overview, patient list/detail, exercise library and open concern views, plus patient exercise plan/detail. Empty, unavailable and pending-engine states are explicit; no mock patient or session data is displayed.
+- Added migration `20261222194122_milestone2_workflows.sql` and applied it to the existing project. Security advisor returned no findings. The shared contracts were not changed. Existing interfaces expose MotionRecorder, DigitalTwinViewer and LiveExerciseSession; no PatientCalibration interface is present.
+- Added schema validation tests and `docs/DEMO_ACCOUNT_SETUP.md` with dashboard provisioning steps. Auth users remain absent; authenticated cross-user/RLS browser checks are still pending those synthetic accounts.
+- Verification: `npm run typecheck`, `npm run lint`, `npm test` (13 tests across 5 files), and `npm run build` passed. Live signed-in workflow and responsive browser checks remain unverified without provisioned accounts.
