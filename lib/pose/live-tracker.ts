@@ -186,6 +186,8 @@ export class LiveTracker {
             }
           }
           this.callbacks.onFrame(frame, width, height);
+          // A session may synchronously stop the tracker after its final repetition.
+          if (this.active !== run) return;
           frameTimes.push(now);
           frameTimes = frameTimes.filter((time) => time >= now - 1000);
           const span = now - frameTimes[0];

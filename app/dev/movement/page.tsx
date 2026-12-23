@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PRODUCT_WORDMARK } from "@/lib/brand";
-import { LivePoseTracker } from "@/components/pose/live-pose-tracker";
+import { DemoMovementSession } from "@/components/movement-engine/demo-session";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
-  title: "Movement tracker",
+  title: "Movement assessment",
   robots: { index: false, follow: false },
 };
 
@@ -20,11 +20,11 @@ export default function MovementDevPage() {
         <span className={styles.devLabel}>Development · Movement engine</span>
       </header>
       <section className={styles.intro} aria-labelledby="movement-title">
-        <h1 id="movement-title">Live movement tracker</h1>
-        <p>Face the camera with your upper body in frame to inspect live pose landmarks and experimental shoulder elevation estimates.</p>
+        <h1 id="movement-title">Shoulder movement assessment</h1>
+        <p>Test the confidence-aware abduction workflow with a fictional prescription.</p>
       </section>
-      <LivePoseTracker />
-      <p className={styles.notice}>Prototype testing only. These measurements are view-dependent and are not clinically validated. Exercise assessment, repetitions and prescribed limits are not implemented on this screen.</p>
+      <DemoMovementSession />
+      <p className={styles.notice}>Prototype testing only. These measurements are view-dependent and are not clinically validated. Reference capture and digital twin guidance are not implemented yet.</p>
     </main>
   );
 }

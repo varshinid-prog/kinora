@@ -78,6 +78,16 @@ describe("LiveTracker lifecycle", () => {
     expect(h.onSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({ stage: "idle" }));
   });
 
+  it("does not publish a stale running snapshot when a session stops inside its frame callback", async () => {
+    const h = harness();
+    await h.controller.start();
+    h.onFrame.mockImplementationOnce(() => h.controller.stop());
+    h.step(50);
+    expect(h.onSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({ stage: "idle" }));
+    expect(h.queue.size).toBe(0);
+    expect(h.track.stop).toHaveBeenCalledTimes(1);
+  });
+
   it("reports permission denial and supports a new attempt", async () => {
     const h = harness();
     vi.mocked(h.deps.getCamera).mockRejectedValueOnce(new DOMException("Denied", "NotAllowedError"));
