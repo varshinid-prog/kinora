@@ -34,8 +34,14 @@ function dot(a: Vector, b: Vector): number { return a.x * b.x + a.y * b.y; }
 export function observeAbduction(
   frame: PoseFrame, side: AffectedSide, constraints: ExerciseConstraints, width: number, height: number,
 ): AbductionObservation {
+  return observeAbductionPose(frame, side, ruleEnabled(constraints, "elbow_flexion"), width, height);
+}
+
+/** Shared frontal geometry for assessment and reference capture. Capture requires wrists. */
+export function observeAbductionPose(
+  frame: PoseFrame, side: AffectedSide, elbowRequired: boolean, width: number, height: number,
+): AbductionObservation {
   const sides = assessedSides(side);
-  const elbowRequired = ruleEnabled(constraints, "elbow_flexion");
   const required = [...TORSO, ...sides.flatMap((arm) => [`${arm}_elbow`, ...(elbowRequired ? [`${arm}_wrist`] : [])])];
   const map = indexLandmarks(frame.imageLandmarks);
   const scores = required.map((name) => validImagePoint(map.get(name)));

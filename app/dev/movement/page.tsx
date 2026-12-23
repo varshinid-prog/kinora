@@ -22,9 +22,10 @@ export default function MovementDevPage() {
       <section className={styles.intro} aria-labelledby="movement-title">
         <h1 id="movement-title">Shoulder movement assessment</h1>
         <p>Test the confidence-aware abduction workflow with a fictional prescription.</p>
+        <p><Link href="/dev/movement/reference">Open reference motion capture</Link></p>
       </section>
       <DemoMovementSession />
-      <p className={styles.notice}>Prototype testing only. These measurements are view-dependent and are not clinically validated. Reference capture and digital twin guidance are not implemented yet.</p>
+      <p className={styles.notice}>Prototype testing only. These measurements are view-dependent and are not clinically validated. Reference capture is available in the separate development view; digital twin guidance is deferred.</p>
     </main>
   );
 }
