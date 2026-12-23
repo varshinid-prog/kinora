@@ -1,0 +1,13 @@
+.form { border-top: 1px solid var(--line); padding: 1.5rem 0; }
+.form h2 { margin: 0; font-size: 1.4rem; }
+.notice { color: var(--ink-soft); font-size: .88rem; margin: .6rem 0 1rem; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); gap: 1rem; }
+.fields label { display: grid; gap: .35rem; color: var(--ink); font-size: .88rem; font-weight: 600; }
+.fields input, .fields select { width: 100%; min-width: 0; min-height: 44px; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: var(--surface); font: inherit; }
+.button { min-height: 44px; padding: .65rem 1rem; background: var(--teal); color: var(--surface); font-size: 1rem; font-weight: 700; border: 1px solid var(--teal); border-radius: var(--radius); white-space: nowrap; cursor: pointer; }
+.button:hover { background: var(--ink); }
+.error { color: #914320; }
+.result { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; margin-top: 1.5rem; min-width: 0; }
+.result details { min-width: 0; max-width: 100%; }
+.result .button { justify-self: start; }
+.result pre { overflow: auto; min-width: 0; max-width: 100%; max-height: 28rem; padding: 1rem; background: var(--surface); border: 1px solid var(--line); font-size: .8rem; }
