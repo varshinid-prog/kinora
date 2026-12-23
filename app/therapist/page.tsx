@@ -3,8 +3,7 @@ import { PlatformHeader } from "@/components/ui/platform-header";
 import { PlatformAccessState } from "@/components/ui/platform-access-state";
 import { requirePlatformRole } from "@/lib/supabase/account";
 import { getTherapistOverview } from "@/lib/services/workflows";
-
-function date(value: string) { return new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(value)); }
+import { SessionReview } from "@/components/dashboard/session-review";
 
 export default async function TherapistWorkspace() {
   const account = await requirePlatformRole("therapist");
@@ -20,7 +19,7 @@ export default async function TherapistWorkspace() {
       </section>
       <div className="workspace-columns"><section className="workspace-section"><div className="section-heading"><div><p className="eyebrow">PRACTICE LIBRARY</p><h2>Exercises</h2></div><Link className="quiet-link" href="/therapist/exercises">Open library →</Link></div>{result.value.exercises.slice(0, 4).map((exercise) => <article className="compact-row" key={exercise.id}><strong>{exercise.title}</strong><span>{exercise.exerciseType.replaceAll("_", " ")} · {exercise.affectedSide}</span></article>)}{!result.value.exercises.length && <p className="muted-copy">Your approved exercise library is empty.</p>}</section>
         <section className="workspace-section"><div className="section-heading"><div><p className="eyebrow">FOLLOW UP</p><h2>Patient concerns</h2></div><Link className="quiet-link" href="/therapist/concerns">Review →</Link></div>{result.value.openConcerns.length ? result.value.openConcerns.slice(0, 4).map((concern) => <article className="compact-row" key={concern.id}><strong>{concern.patientName}</strong><span>{concern.originalText}</span></article>) : <p className="muted-copy">No open concerns reported.</p>}</section></div>
-      <section className="workspace-section"><div className="section-heading"><div><p className="eyebrow">ACTIVITY</p><h2>Recent sessions</h2></div></div>{result.value.recentSessions.length ? <div className="data-list">{result.value.recentSessions.slice(0, 5).map((session) => <div className="data-row" key={session.id}><span className="row-main"><strong>{session.patientName}</strong><small>{session.completedRepetitions} repetitions completed{session.reportedDiscomfort ? " · discomfort reported" : ""}</small></span><time className="row-meta" dateTime={session.startedAt}>{date(session.startedAt)}</time></div>)}</div> : <p className="muted-copy">Session activity will appear when the movement session integration is available.</p>}</section>
+      <section className="workspace-section"><div className="section-heading"><div><p className="eyebrow">ACTIVITY</p><h2>Recent sessions</h2></div></div>{result.value.recentSessions.length ? <div className="session-list">{result.value.recentSessions.slice(0, 5).map((session) => <div key={session.id}><p className="eyebrow">{session.patientName}</p><SessionReview session={session}/></div>)}</div> : <p className="muted-copy">No completed session observations have been saved.</p>}</section>
     </>}
     <footer className="platform-footer"><span>THERAPIST ACCESS · VERIFIED PROFILE</span><span>Kinora supports clinician-led care; it does not diagnose or prescribe.</span></footer></main>;
 }

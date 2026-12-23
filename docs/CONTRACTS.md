@@ -29,3 +29,7 @@ const envelope: ExerciseConstraints = {
   rules: [{ key: "torso_deviation", enabled: true }],
 };
 ```
+
+## Platform integration status
+
+Developer 2 consumes `MotionRecorder`, `ReferenceMotionPlayer` and `LiveExerciseSession` through the existing barrel and shared prop types. The accepted therapist motion is validated by `validateReferenceMotion` on the server. Session summaries are validated as client-reported observations and persisted with all feedback events and repetition start/end offsets. No `PatientCalibration` component props interface or functional digital-twin viewer is currently exported; calibration, 3D retargeting, target overlays and reference comparison remain deferred.

@@ -1,6 +1,6 @@
 # Kinora project progress
 
-**Phase:** Developer 2 milestone 1 — authenticated platform foundation, on `feature/platform`. No movement-engine implementation is included.
+**Phase:** Developer 2 milestone 3 — platform integration with the movement engine, on `feature/platform`.
 
 ## Completed
 - Renamed product identity and npm package to Kinora; neutral product description is centralized in `lib/brand.ts` and `NEXT_PUBLIC_PRODUCT_DESCRIPTION`.
@@ -21,7 +21,7 @@
 - Public runtime variables are configured in Development, Preview, and Production. `NEXT_PUBLIC_SITE_URL` points at the production alias.
 - Vercel Git auto-deploy is not connected: the Vercel account needs GitHub added as a login connection before the repository can be linked. CLI deployment works.
 - Feature branches `feature/movement-engine` and `feature/platform` are pushed from the latest foundation handoff commit. Developer 2 is now working on `feature/platform`.
-- No Supabase users are provisioned. Trusted account/profile creation and signed-in/RLS isolation tests remain pending; the app does not include signup or a privileged provisioning endpoint.
+- Four synthetic Supabase Auth users are provisioned and linked to role profiles/patient records. SQL-level RLS isolation checks passed under simulated authenticated claims; browser sign-in remains unverified because temporary passwords were not shared.
 
 ## Known limitations
 - Supabase migration was applied through authenticated MCP because Supabase CLI could not create `~/.supabase` in this sandbox. Remote schema/migration catalog is verified; cross-user RLS behavior needs safe fictional accounts.
@@ -78,3 +78,10 @@
 - Confirmed `feature/platform` at `8210ae5` still has byte-identical shared contracts. No changes to contracts, dependencies, credentials, platform files, database, migration, production deployment or auth. Developer 2 integration/validation instructions and canonical reference conventions in `components/movement-engine/README.md`; persistence and approval remain platform responsibility.
 - Verification: baseline 47 tests/lint/typecheck passed; final 62 tests across 6 files (15 new reference tests), lint, typecheck and production build passed. Browser with genuine pinned MediaPipe and a static public-photo virtual camera confirmed skeleton, refusal to accept a raised static pose, frozen-frame cancellation, stop/retry/unmount. Synthetic playback verified changing poses, seek, play/pause, speed, finish/restart. A **separate browser harness with a synthetic estimator injected only into served test JavaScript** exercised full capture, auto camera release, review, one acceptance callback and valid typed JSON, rerecord/stop; an initial interrupted fixture was correctly discarded and a steady retry passed. All setup, capture, playback, review and expanded JSON layouts checked at 320/375/390/768/1024/1440 widths. No page exceptions or non-GET requests observed in final browser checks. Fixture harnesses are not part of product code.
 - Pending: physical moving-webcam reference capture, therapist review, playback/anatomical side and interrupted attempt/retry checks on Developer 1's device; no clinical validation. No Milestone 4 work until user acceptance is confirmed.
+
+### 2026-12-23 — Developer 2 Milestone 3: platform integration
+- Merged the latest `feature/movement-engine` branch into `feature/platform` with an ordinary merge. Kept D1 movement internals isolated and used the existing `MotionRecorder`, `ReferenceMotionPlayer`, and `LiveExerciseSession` shared interfaces.
+- Added therapist reference capture/review/playback to assignment authoring and transactional exercise/reference/prescription persistence. Added a patient live-session host, typed summary validation, atomic session/repetition persistence, and same-payload retry recovery. Added accessible persisted session review to therapist and patient views. Stored pose-only references and summaries; no video or real patient data.
+- Applied and verified the two Milestone 3 migrations on the existing Supabase project. Four fictional Auth identities were created by the user; trusted profiles and isolated Demo/Other Demo patient links were provisioned through Supabase SQL.
+- RLS checks with simulated authenticated role/subject claims showed each patient and therapist sees only its own linked patient row (1 row each). This does not verify browser JWT sign-in. No actual camera capture-to-assignment or live patient session was exercised against the hosted app; those require user credentials and physical camera/browser acceptance. No clinical validation is claimed.
+- Current Supabase security advisor reports Auth leaked-password protection is disabled. Enable it in Supabase Auth settings before using passwords outside temporary demo accounts: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection

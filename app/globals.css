@@ -111,6 +111,31 @@ a.data-row:hover { background: rgb(220 235 229 / 38%); }
 .patient-exercise .prescription-meta { color: var(--ink); font-weight: 700; font-size: .82rem; }
 .patient-metrics { grid-template-columns: repeat(3, 1fr); }
 .form-grid + .muted-copy { margin: -.4rem 0 0; font-size: .78rem; }
+.session-page { width: 100%; max-width: 1160px; }
+.session-instructions { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 4vw, 3rem); border-block: 1px solid var(--line); padding-block: 1.5rem; }
+.session-instructions h2 { margin: 0 0 .4rem; font: 400 1.45rem/1.2 Georgia, "Times New Roman", serif; }
+.session-instructions p { color: var(--ink-soft); }
+.camera-guidance { margin-top: 1.5rem; }
+.session-save-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: 1rem; }
+.session-save-controls p { margin: 0; }
+.save-success { color: var(--teal); font-weight: 700; }
+.save-pending { color: #78331f; font-weight: 700; }
+.prescription-review { margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.prescription-review .data-row { border-bottom: 0; }
+.prescription-review > section { margin-bottom: 1.5rem; }
+.session-review { border-top: 1px solid var(--line); padding: .75rem 0; }
+.session-review summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; cursor: pointer; list-style-position: inside; }
+.session-review summary > span:first-of-type { display: grid; gap: .1rem; }
+.session-review summary small { color: var(--ink-soft); }
+.session-review summary .quiet-link { font-size: .82rem; }
+.session-review > .muted-copy { margin-block: .75rem; }
+.session-table-wrap { overflow-x: auto; margin-block: 1rem; }
+.session-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8rem; }
+.session-table caption { padding-block: .5rem; color: var(--ink); font-weight: 700; text-align: left; }
+.session-table th, .session-table td { border-bottom: 1px solid var(--line); padding: .55rem .6rem .55rem 0; vertical-align: top; }
+.session-feedback { display: grid; gap: .45rem; padding-left: 1.2rem; color: var(--ink-soft); font-size: .82rem; }
+.session-feedback span { margin-right: .5rem; color: var(--teal); font-weight: 700; }
+.session-list > div { margin-bottom: 1.5rem; }
 .principle { margin-top: auto; display: grid; grid-template-columns: 150px 1fr; gap: .8rem 2rem; border-top: 1px solid var(--line); padding: 2.1rem 0 2.5rem; }
 .principle-index { padding-top: .5rem; color: var(--teal); }
 blockquote { margin: 0; max-width: 650px; font: 400 clamp(1.6rem, 3vw, 2.45rem)/1.18 Georgia, "Times New Roman", serif; letter-spacing: -.035em; }
@@ -119,4 +144,5 @@ footer { min-height: 57px; display: flex; align-items: center; justify-content: 
 footer a { text-decoration: none; font-weight: 600; }
 @media (max-width: 600px) { .foundation, .auth-page, .platform-page { width: min(100% - 2rem, 1160px); } .topbar, .auth-header, .platform-header { min-height: 70px; } .phase { font-size: .56rem; } .intro { padding-block: 4.4rem 4rem; } .auth-main { padding-block: 4rem 3rem; } .auth-main h1, .platform-state h1 { font-size: clamp(2.4rem, 12vw, 3.5rem); } .desktop-break { display: none; } .principle { grid-template-columns: 1fr; gap: .8rem; padding-top: 1.5rem; } .principle > p { grid-column: 1; } footer { align-items: flex-start; justify-content: center; flex-direction: column; padding-block: 1rem; } .auth-footer, .platform-footer { align-items: flex-start; flex-direction: column; } .platform-header { flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; padding-block: .75rem; } .platform-role { order: 3; width: 100%; margin-left: 0; padding-bottom: .15rem; } .platform-user { gap: .1rem; font-size: .75rem; } .platform-user .text-button { padding-inline: .35rem; } .platform-intro { padding-block: 4.4rem 3.5rem; } .platform-intro h1 { font-size: clamp(2.8rem, 12vw, 4rem); } .platform-empty { grid-template-columns: 1fr; gap: .65rem; } .platform-empty .principle-index { grid-row: auto; } }
 @media (max-width: 700px) { .workspace-heading { align-items: flex-start; flex-direction: column; padding-block: 3.2rem 2rem; gap: 1.2rem; } .workspace-heading .primary-link { margin: 0; } .metric-strip { grid-template-columns: 1fr 1fr; } .metric-strip > div { padding: .9rem .5rem .9rem 0; } .metric-strip > div + div { padding-left: .8rem; } .metric-strip > div:nth-child(3) { border-left: 0; padding-left: 0; } .workspace-columns { grid-template-columns: 1fr; gap: 0; } .data-row { align-items: flex-start; gap: .75rem; } .row-meta { flex: 0 0 auto; max-width: 40%; flex-wrap: wrap; justify-content: end; } .workflow-page { padding-top: 1.5rem; } .form-grid, .rule-list { grid-template-columns: 1fr; } .patient-exercise { align-items: flex-start; flex-direction: column; gap: .2rem; } }
+@media (max-width: 700px) { .session-instructions { grid-template-columns: 1fr; gap: .6rem; } .session-save-controls { align-items: flex-start; flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

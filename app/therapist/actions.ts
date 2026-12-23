@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getPlatformAccount } from "@/lib/supabase/account";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
 import { exerciseAssignmentInputSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
+import { validateReferenceForAssignment } from "@/lib/services/movement-validation";
 
 export interface FormActionState {
   message: string;
@@ -95,6 +96,13 @@ export async function createExerciseAndAssign(_previous: FormActionState, formDa
   const supabase = await getServerSupabaseClient();
   if (!supabase) return { message: "Prescriptions are unavailable because the platform is not configured." };
 
+  let untrustedReference: unknown;
+  try {
+    untrustedReference = JSON.parse(stringField(formData, "referenceMotion"));
+  } catch {
+    return { message: "Record and accept one reference repetition before saving this assignment." };
+  }
+
   const constraints = {
     targetMinDegrees: numberField(formData, "targetMinDegrees"),
     targetMaxDegrees: numberField(formData, "targetMaxDegrees"),
@@ -110,10 +118,13 @@ export async function createExerciseAndAssign(_previous: FormActionState, formDa
     rules: [
       { key: "torso_deviation" as const, enabled: checked(formData, "torsoDeviationEnabled") },
       { key: "elbow_flexion" as const, enabled: checked(formData, "elbowFlexionEnabled") },
-      { key: "movement_limit" as const, enabled: checked(formData, "movementLimitEnabled") },
+      { key: "movement_limit" as const, enabled: checked(formData, "movementLimitEnabled"), thresholdDegrees: numberField(formData, "movementLimitDegrees") },
       { key: "movement_speed" as const, enabled: checked(formData, "movementSpeedEnabled") },
     ],
   };
+  const requestedSide = stringField(formData, "affectedSide");
+  const referenceCheck = validateReferenceForAssignment(untrustedReference, requestedSide);
+  if (!referenceCheck.ok) return { message: `Reference recording rejected: ${referenceCheck.message}` };
   const parsed = exerciseAssignmentInputSchema.safeParse({
     patientId: stringField(formData, "patientId"),
     title: stringField(formData, "title"),
@@ -121,48 +132,30 @@ export async function createExerciseAndAssign(_previous: FormActionState, formDa
     patientInstructions: stringField(formData, "patientInstructions"),
     affectedSide: stringField(formData, "affectedSide"),
     constraints,
-    referenceMotionId: null,
+    referenceMotionId: referenceCheck.motion.id,
   });
   if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Review the exercise and movement limits." };
 
   try {
-    const { data: patient, error: patientError } = await supabase.from("patients").select("id")
-      .eq("id", parsed.data.patientId).eq("therapist_id", account.id).maybeSingle();
-    if (patientError) return { message: "Kinora could not verify this patient assignment." };
-    if (!patient) return { message: "Choose a patient assigned to your therapist account." };
-
-    const now = new Date().toISOString();
-    const { data: exercise, error: exerciseError } = await supabase.from("exercises").insert({
-      therapist_id: account.id,
-      title: parsed.data.title,
-      instructions: parsed.data.instructions,
-      exercise_type: "shoulder_abduction",
-      affected_side: parsed.data.affectedSide,
-      camera_view: "front",
-      constraints: parsed.data.constraints,
-      approved_at: now,
-    }).select("id").single();
-    if (exerciseError || !exercise) return { message: "Kinora could not save this exercise. Check the values and try again." };
-
-    const { error: prescriptionError } = await supabase.from("prescriptions").insert({
-      patient_id: patient.id,
-      exercise_id: exercise.id,
-      approved_by: account.id,
-      constraints: parsed.data.constraints,
-      patient_instructions: parsed.data.patientInstructions,
-      reference_motion_id: null,
-      status: "active",
+    const { data, error } = await supabase.rpc("create_shoulder_abduction_assignment", {
+      p_patient_id: parsed.data.patientId,
+      p_title: parsed.data.title,
+      p_instructions: parsed.data.instructions,
+      p_patient_instructions: parsed.data.patientInstructions,
+      p_affected_side: parsed.data.affectedSide,
+      p_constraints: parsed.data.constraints,
+      p_reference: referenceCheck.motion,
     });
-    if (prescriptionError) {
-      await supabase.from("exercises").delete().eq("id", exercise.id).eq("therapist_id", account.id);
-      return { message: "The exercise was not assigned. Please review the patient and prescription settings, then try again." };
-    }
+    if (error || !data?.length) return { message: error?.code === "23505"
+      ? "This accepted reference has already been used. Restore the existing assignment or record a new reference."
+      : "Kinora could not save this exercise and assignment. Review the settings and try again." };
+    const assignment = data[0] as { exercise_id: string; prescription_id: string };
 
     revalidatePath("/therapist");
     revalidatePath("/therapist/exercises");
-    revalidatePath(`/therapist/patients/${patient.id}`);
+    revalidatePath(`/therapist/patients/${parsed.data.patientId}`);
     revalidatePath("/patient");
-    redirect(`/therapist/patients/${patient.id}`);
+    redirect(`/therapist/patients/${parsed.data.patientId}?assignment=${assignment.prescription_id}`);
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
     return { message: "Kinora could not save this prescription. Check your connection and try again." };

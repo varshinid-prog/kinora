@@ -7,13 +7,13 @@ const validAssignment = {
   instructions: "Raise your arm slowly to the side and lower with control.",
   patientInstructions: "Stand in front of the camera and move without pain.",
   affectedSide: "right",
-  referenceMotionId: null,
+  referenceMotionId: "0c11b055-5c91-45a2-8ee9-f2e705015d88",
   constraints: {
     targetMinDegrees: 70, targetMaxDegrees: 100, targetToleranceDegrees: 10,
     prescribedMaxDegrees: 120, maxTorsoDeviationDegrees: 10, maxElbowFlexionDegrees: 20,
     repetitions: 8, sets: 2, holdDurationMs: 500,
     minSpeedDegreesPerSecond: 8, maxSpeedDegreesPerSecond: 90,
-    rules: [{ key: "torso_deviation", enabled: true }],
+    rules: [{ key: "torso_deviation", enabled: true }, { key: "movement_limit", enabled: true, thresholdDegrees: 110 }],
   },
 };
 
