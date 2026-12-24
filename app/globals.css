@@ -118,7 +118,6 @@ a.data-row:hover { background: rgb(220 235 229 / 38%); }
 .camera-guidance { margin-top: 1.5rem; }
 .session-save-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: 1rem; }
 .session-save-controls p { margin: 0; }
-.save-success { color: var(--teal); font-weight: 700; }
 .save-pending { color: #78331f; font-weight: 700; }
 .prescription-review { margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
 .prescription-review .data-row { border-bottom: 0; }
@@ -146,3 +145,54 @@ footer a { text-decoration: none; font-weight: 600; }
 @media (max-width: 700px) { .workspace-heading { align-items: flex-start; flex-direction: column; padding-block: 3.2rem 2rem; gap: 1.2rem; } .workspace-heading .primary-link { margin: 0; } .metric-strip { grid-template-columns: 1fr 1fr; } .metric-strip > div { padding: .9rem .5rem .9rem 0; } .metric-strip > div + div { padding-left: .8rem; } .metric-strip > div:nth-child(3) { border-left: 0; padding-left: 0; } .workspace-columns { grid-template-columns: 1fr; gap: 0; } .data-row { align-items: flex-start; gap: .75rem; } .row-meta { flex: 0 0 auto; max-width: 40%; flex-wrap: wrap; justify-content: end; } .workflow-page { padding-top: 1.5rem; } .form-grid, .rule-list { grid-template-columns: 1fr; } .patient-exercise { align-items: flex-start; flex-direction: column; gap: .2rem; } }
 @media (max-width: 700px) { .session-instructions { grid-template-columns: 1fr; gap: .6rem; } .session-save-controls { align-items: flex-start; flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+.patient-filter-form { display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(2, minmax(150px, 1fr)) auto auto; align-items: end; gap: .9rem; margin-bottom: 1.25rem; border-block: 1px solid var(--line); padding-block: 1rem; }
+.patient-filter-form .workflow-field { min-width: 0; }
+.patient-filter-form .text-button { min-height: 46px; white-space: nowrap; }
+.prescription-status-form { display: grid; grid-template-columns: minmax(180px, 320px) auto minmax(0, 1fr); align-items: end; gap: .75rem; padding: .5rem .15rem 1rem; }
+.prescription-status-form .text-button { white-space: nowrap; }
+.prescription-status-form > p { margin: 0; }
+.progress-section { min-width: 0; }
+.progress-group { min-width: 0; margin-top: 1.75rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.progress-group-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.progress-group-heading h3 { margin: 0; font: 400 1.35rem/1.2 Georgia, "Times New Roman", serif; }
+.progress-group-heading p { margin: .2rem 0 0; color: var(--ink-soft); font-size: .82rem; }
+.progress-group-heading .progress-prescription { text-align: right; }
+.progress-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem 1.25rem; margin: 1.2rem 0; }
+.progress-metrics > div { min-width: 0; border-left: 2px solid var(--teal-soft); padding-left: .65rem; }
+.progress-metrics dt { color: var(--ink-soft); font-size: .74rem; }
+.progress-metrics dd { margin: .15rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.trend-chart { min-width: 0; max-width: 760px; margin-top: 1.25rem; }
+.trend-chart-title { margin: 0 0 .6rem; font-size: .82rem; font-weight: 700; }
+.trend-chart-title span { color: var(--ink-soft); font-weight: 400; }
+.trend-point { display: grid; grid-template-columns: 3.5rem minmax(2rem, 1fr) 3.5rem; align-items: center; gap: .35rem .7rem; margin-block: .65rem; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.trend-point time, .trend-value { white-space: nowrap; }
+.trend-value { text-align: right; font-weight: 700; }
+.trend-track { height: .65rem; overflow: hidden; background: var(--line); }
+.trend-track span { display: block; height: 100%; background: var(--teal); }
+.trend-detail { grid-column: 2 / 4; color: var(--ink-soft); font-size: .73rem; }
+.trend-axis { display: flex; justify-content: space-between; margin-left: calc(3.5rem + .7rem); color: var(--ink-soft); font-size: .7rem; }
+.session-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 1rem; margin: 1rem 0; }
+.session-facts div { min-width: 0; }
+.session-facts dt { color: var(--ink-soft); font-size: .72rem; }
+.session-facts dd { margin: .15rem 0 0; font-size: .84rem; font-weight: 700; }
+.concern-filters { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--line); margin-block: 1.5rem; }
+.concern-filters a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink-soft); text-decoration: none; }
+.concern-filters a[aria-current="page"] { color: var(--teal); border-bottom: 2px solid var(--teal); font-weight: 700; }
+.concern-list { display: grid; gap: 1.5rem; }
+.concern-card { min-width: 0; border-top: 1px solid var(--line); padding: 1rem 0 1.5rem; }
+.concern-card header, .concern-entry-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.concern-card header h2 { margin: 0; font: 400 1.3rem/1.2 Georgia, "Times New Roman", serif; }
+.concern-card time, .concern-entry time { color: var(--ink-soft); font-size: .78rem; }
+.concern-status { color: var(--teal); font-size: .76rem; font-weight: 700; text-transform: capitalize; }
+.concern-original { white-space: pre-wrap; overflow-wrap: anywhere; }
+.concern-review-form { display: grid; gap: .75rem; margin-top: .75rem; max-width: 650px; }
+.concern-review-form .text-button { justify-self: start; white-space: normal; text-align: left; }
+.concern-response, .concern-entry { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .75rem; }
+.concern-response p, .concern-entry p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.concern-entry-heading strong { color: var(--teal); }
+.therapist-response { display: grid; gap: .2rem; border-left: 2px solid var(--teal-soft); padding-left: .75rem; }
+.emergency-note { margin-block: .25rem; }
+.save-success { color: var(--teal); font-weight: 700; }
+@media (max-width: 900px) { .patient-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .patient-filter-form > :first-child { grid-column: span 2; } }
+@media (max-width: 700px) { .patient-filter-form { grid-template-columns: 1fr; } .patient-filter-form > :first-child { grid-column: auto; } .patient-filter-form .text-button { width: 100%; } .prescription-status-form { grid-template-columns: 1fr; align-items: stretch; } .prescription-status-form .text-button { justify-self: start; } .progress-group-heading { align-items: flex-start; flex-direction: column; gap: .15rem; } .progress-group-heading .progress-prescription { text-align: left; } .progress-metrics, .session-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .concern-card header { align-items: flex-start; } }

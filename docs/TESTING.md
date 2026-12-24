@@ -1,22 +1,26 @@
 # Testing and validation
 
-Foundation currently tests Zod contract acceptance/rejection. It does not establish clinical effectiveness or safety.
+Tests and camera observations establish engineering behavior only; they do not establish clinical effectiveness or safety.
 
-## Platform foundation status
-- `lib/auth/roles.test.ts` covers accepted database roles, role-to-route mapping and cross-role workspace denial.
-- `lib/auth/credentials.test.ts` covers email/password input bounds and invalid values.
-- Production-start smoke checks confirmed the public login route responds and unauthenticated therapist/patient routes redirect to sign-in.
-- Supabase currently has no Auth users. Signed-in routing, account provisioning and multi-user RLS denial still need fictional test accounts before those behaviors can be exercised end-to-end.
+## Current verification
 
-## Required layers
-- Pure movement unit tests: vector/angle math, zero vectors, elbow convention, coordinate/mirror conventions, shoulder relative orientation, confidence, thresholds and each compensation rule.
-- Deterministic synthetic landmark sequences: neutral, raising/target/lowering, incomplete cycle, jitter, torso lean, elbow flexion and missing/occluded joint.
-- State machine: hysteresis, direction, hold, complete vs target-meeting, no duplicate counts, lost tracking freeze/resume semantics.
-- Motion recorder/player: timestamp normalisation, sampling, sparse/missing frames, schema validation, interpolation and playback speed.
-- Component integration: camera permission denied, unavailable device, model load error, cleanup, pause/stop and save failure; accessible focus/status announcements.
-- Platform/security: auth role provisioning, patient isolation, therapist assignment, RLS cross-access denial, migration application and malformed payload limits.
-- Frontend: 320/375/390/768/1024/1440 widths, no horizontal overflow, keyboard, contrast, loading/empty/error, metadata privacy, reduced motion, camera/overlay resize alignment and console/hydration checks.
-- Performance: measure inference/UI responsiveness and animation frame pacing on target hardware; simplify effects on sustained <24 FPS. Do not claim 60 FPS without measurement.
-- Release: production build, HTTPS camera permissions, deployment URL and DB policies verified; manual full demo checklist in `PROJECT_SPEC.md`.
+- 2026-12-25 final run: `npm run typecheck`, `npm run lint`, `npm test -- --run` (82 tests across 12 files), `npm run build`, and `git diff --check` all passed. Production-start smoke check returned 200 for `/` and `/login`, 307 to `/login` for unauthenticated `/therapist` and `/patient`, and 404 for both development movement routes.
+- Real Supabase Auth password checks succeeded for all four existing fictional demo users; genuine app browser login was confirmed for Demo Therapist and Demo Patient. The authenticated concern flow was exercised end to end: patient submission, assigned therapist response/review, and patient-visible response.
+- Real authenticated JWT checks verified the four accounts and cross-user read/insert/update denial on prescriptions, reference motions, sessions and repetitions. Concern insert/review/read ownership checks also passed after the concern migration. Synthetic concern rows used for acceptance were removed.
+- Session persistence validates the complete `SessionSummary`, checks the authenticated patient's active prescription and ownership, persists the session/repetition rows atomically through the invoker RPC, and accepts retries only for the same structured payload and session ID. A failed result is recoverable in memory and tab-scoped `sessionStorage`; closing the tab/browser or clearing storage can lose an unsaved result.
+- Dashboard reports use actual persisted rows. Progress summaries are grouped by prescription, retain missing measurements as “Not recorded”, label degrees/percentages, and do not claim recovery. Per-repetition confidence is not present in the shared contract/database; session-level tracking-ready percentage is displayed separately.
 
-When meaningful references/annotations exist, measure angle error, compensation detection and feedback latency; do not invent metrics. Synthetic fixtures and data must be identified as synthetic. Avoid tests that only assert static implementation details.
+## Automated layers
+
+- Contract/schema tests cover roles, credentials, movement summaries, reference validation, workflow inputs and progress calculations.
+- Movement engine tests cover vector/angle math, confidence, thresholds, compensation rules, phase transitions, interruption and reference capture/playback.
+- Platform integration must preserve server ownership checks, RLS isolation, migration application, malformed payload rejection, retry idempotency and camera cleanup.
+- Frontend review covered 375/768/1024/1440 px with no horizontal overflow on the patient dashboard, therapist patient list/profile and assignment form. Keyboard navigation reached the main patient list controls. Other viewport and interaction checks remain part of the physical/manual acceptance pass.
+
+## Physical acceptance still needed
+
+Use only the fictional Demo accounts. On a physical webcam, capture and accept a moving-arm reference, verify camera release, assign it to Demo Patient, perform a session and check therapist review. Repeat with the network interrupted at save time, restore it and retry; confirm one session/repetition set. Check camera permission denial/retry and interrupted tracking/reacquisition. These tests need the user's webcam participation; synthetic fixtures are not a substitute.
+
+## Limits
+
+Camera-derived angles and compensation flags are view-dependent estimates and are not clinical ground truth. No clinical validation or production release is claimed.

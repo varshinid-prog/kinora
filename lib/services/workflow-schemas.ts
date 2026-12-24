@@ -44,5 +44,21 @@ export const exerciseAssignmentInputSchema = z.object({
   }
 });
 
+export const patientConcernInputSchema = z.object({
+  originalText: z.string().trim().min(8, "Describe what you noticed in a few words.").max(5000, "Keep this report under 5,000 characters."),
+  sessionId: z.preprocess((value) => value === "" ? null : value, z.uuid().nullable()),
+});
+
+export const therapistConcernReviewSchema = z.object({
+  concernId: z.uuid(),
+  response: z.string().trim().max(2000, "Keep your response under 2,000 characters."),
+});
+
+export const prescriptionStatusInputSchema = z.object({
+  patientId: z.uuid(),
+  prescriptionId: z.uuid(),
+  status: z.enum(["active", "paused", "completed", "cancelled"]),
+});
+
 export type TherapistPatientInput = z.infer<typeof therapistPatientInputSchema>;
 export type ExerciseAssignmentInput = z.infer<typeof exerciseAssignmentInputSchema>;

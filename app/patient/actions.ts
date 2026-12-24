@@ -6,8 +6,37 @@ import { getPlatformAccount } from "@/lib/supabase/account";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
 import { getPatientPrescriptionContext, toSessionPersistenceRows } from "@/lib/services/workflows";
 import { sessionSummarySchema, validatePatientSessionSummary } from "@/lib/services/movement-validation";
+import { patientConcernInputSchema } from "@/lib/services/workflow-schemas";
 
 export type SaveSessionResult = { ok: true; sessionId: string } | { ok: false; message: string };
+export interface PatientConcernActionState { message: string; success?: boolean }
+
+export async function submitPatientConcern(_previous: PatientConcernActionState, formData: FormData): Promise<PatientConcernActionState> {
+  const account = await getPlatformAccount();
+  if (account.status !== "ready" || account.role !== "patient") return { message: "Your patient session could not be verified. Sign in again." };
+  const parsed = patientConcernInputSchema.safeParse({ originalText: formData.get("originalText"), sessionId: formData.get("sessionId") ?? "" });
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Review your concern before sending." };
+  const supabase = await getServerSupabaseClient();
+  if (!supabase) return { message: "Concern reporting is unavailable because the platform is not configured." };
+  try {
+    const patient = await supabase.from("patients").select("id").eq("profile_id", account.id).maybeSingle();
+    if (patient.error || !patient.data) return { message: "Your patient record could not be verified." };
+    if (parsed.data.sessionId) {
+      const session = await supabase.from("sessions").select("id").eq("id", parsed.data.sessionId).eq("patient_id", patient.data.id).maybeSingle();
+      if (session.error || !session.data) return { message: "That session is not available to your account." };
+    }
+    const { error } = await supabase.from("concerns").insert({ patient_id: patient.data.id, session_id: parsed.data.sessionId,
+      original_text: parsed.data.originalText, review_status: "open" });
+    if (error) return { message: "Kinora could not send this concern. Try again when your connection is available." };
+    revalidatePath("/patient");
+    revalidatePath("/therapist");
+    revalidatePath("/therapist/concerns");
+    revalidatePath(`/therapist/patients/${patient.data.id}`);
+    return { message: "Your concern was sent to your assigned therapist.", success: true };
+  } catch {
+    return { message: "Kinora could not send this concern. Try again when your connection is available." };
+  }
+}
 
 export async function savePatientSession(value: unknown): Promise<SaveSessionResult> {
   const account = await getPlatformAccount();

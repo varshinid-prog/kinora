@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { PRODUCT_WORDMARK } from "@/lib/brand";
 import { DemoReference } from "@/components/movement-engine/demo-reference";
 import styles from "../page.module.css";
@@ -7,6 +8,7 @@ import styles from "../page.module.css";
 export const metadata: Metadata = { title: "Reference motion capture", robots: { index: false, follow: false } };
 
 export default function ReferenceDevPage() {
+  if (process.env.NODE_ENV === "production") notFound();
   return <main className={styles.page}>
     <header className="topbar">
       <Link className="brand" href="/" aria-label="Kinora home"><span className="brand-mark" aria-hidden="true">k</span><span>{PRODUCT_WORDMARK}</span></Link>

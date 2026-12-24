@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { PRODUCT_WORDMARK } from "@/lib/brand";
 import { DemoMovementSession } from "@/components/movement-engine/demo-session";
 import styles from "./page.module.css";
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function MovementDevPage() {
+  if (process.env.NODE_ENV === "production") notFound();
   return (
     <main className={styles.page}>
       <header className="topbar">

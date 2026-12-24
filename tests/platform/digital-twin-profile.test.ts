@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { parseDigitalTwinProfile } from "@/lib/services/digital-twin-profile";
+
+const proportions = { shoulderWidthRatio: 1, torsoLengthRatio: 1.8, upperArmLengthRatio: 0.72, forearmLengthRatio: 0.64, sampleCount: 24 };
+const calibratedAt = "2026-12-24T12:00:00.000Z";
+
+describe("persisted DigitalTwinProfile boundary", () => {
+  it("returns the existing shared profile shape for a valid stored row", () => {
+    expect(parseDigitalTwinProfile("patient-id", proportions, calibratedAt, "1.0.0")).toEqual({
+      patientId: "patient-id", proportions, calibratedAt, schemaVersion: "1.0.0",
+    });
+  });
+
+  it("rejects stale versions, malformed ratios, sample counts and timestamps", () => {
+    expect(parseDigitalTwinProfile("patient-id", proportions, calibratedAt, "0.9.0")).toBeNull();
+    expect(parseDigitalTwinProfile("patient-id", { ...proportions, upperArmLengthRatio: 0 }, calibratedAt, "1.0.0")).toBeNull();
+    expect(parseDigitalTwinProfile("patient-id", { ...proportions, sampleCount: 2.5 }, calibratedAt, "1.0.0")).toBeNull();
+    expect(parseDigitalTwinProfile("patient-id", proportions, "not-a-date", "1.0.0")).toBeNull();
+  });
+});

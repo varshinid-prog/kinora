@@ -1,8 +1,9 @@
 import "server-only";
 
-import { exerciseConstraintsSchema, type AffectedSide, type CompensationEvent, type ExerciseConstraints, type ExercisePrescription, type ExerciseType, type FeedbackEvent, type ReferenceMotion, type SessionSummary } from "@/types/contracts";
+import { exerciseConstraintsSchema, type AffectedSide, type CompensationEvent, type DigitalTwinProfile, type ExerciseConstraints, type ExercisePrescription, type ExerciseType, type FeedbackEvent, type ReferenceMotion, type SessionSummary } from "@/types/contracts";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
 import { compensationEventSchema, feedbackEventSchema, validateReferenceForExercise, validateSupportedAbductionConstraints } from "@/lib/services/movement-validation";
+import { parseDigitalTwinProfile } from "@/lib/services/digital-twin-profile";
 
 export type WorkflowError = "unconfigured" | "unavailable" | "not-found" | "invalid";
 export type WorkflowResult<T> = { ok: true; value: T } | { ok: false; error: WorkflowError };
@@ -17,7 +18,7 @@ export interface PatientSummary {
   createdAt: string;
   calibrationDate: string | null;
   activePrescriptionCount: number;
-  recentSessionCount: number;
+  recentSessionCount: number | null;
 }
 
 export interface ExerciseSummary {
@@ -49,13 +50,19 @@ export interface PrescriptionSummary {
 export interface SessionActivity {
   id: string;
   patientId: string;
+  prescriptionId: string;
   patientName: string;
+  exerciseTitle: string | null;
+  exerciseType: ExerciseType | null;
+  affectedSide: AffectedSide | null;
+  constraints: ExerciseConstraints | null;
   startedAt: string;
   endedAt: string | null;
   completedRepetitions: number;
   targetMetRepetitions: number;
   stoppedByPatient: boolean;
   reportedDiscomfort: boolean;
+  trackingQuality: number | null;
   feedbackEvents: FeedbackEvent[];
   repetitions: RepetitionActivity[];
 }
@@ -74,9 +81,12 @@ export interface RepetitionActivity {
 export interface ConcernSummary {
   id: string;
   patientId: string;
+  sessionId: string | null;
   patientName: string;
   originalText: string;
   reviewStatus: "open" | "reviewed";
+  therapistResponse: string | null;
+  reviewedAt: string | null;
   createdAt: string;
 }
 
@@ -84,6 +94,8 @@ export interface TherapistOverview {
   patients: PatientSummary[];
   exercises: ExerciseSummary[];
   activePrescriptionCount: number;
+  recentSessionCount: number | null;
+  openConcernCount: number | null;
   recentSessions: SessionActivity[];
   openConcerns: ConcernSummary[];
   warnings: string[];
@@ -100,6 +112,7 @@ export interface PatientPortal {
   patient: PatientSummary | null;
   prescriptions: PrescriptionSummary[];
   sessions: SessionActivity[];
+  concerns: ConcernSummary[];
 }
 
 interface DatabasePatient {
@@ -147,13 +160,26 @@ interface DatabaseReferenceMotion {
 interface DatabaseSession {
   id: string;
   patient_id: string;
+  prescription_id: string;
   started_at: string;
   ended_at: string | null;
   completed_repetitions: number;
   target_met_repetitions: number;
   stopped_by_patient: boolean;
   reported_discomfort: boolean;
+  tracking_quality: number | null;
   feedback_events: unknown;
+}
+
+interface DatabaseConcern {
+  id: string;
+  patient_id: string;
+  session_id: string | null;
+  original_text: string;
+  review_status: ConcernSummary["reviewStatus"];
+  therapist_response: string | null;
+  reviewed_at: string | null;
+  created_at: string;
 }
 
 interface DatabaseRepetition {
@@ -204,17 +230,25 @@ function toPrescription(row: DatabasePrescription): PrescriptionSummary {
   };
 }
 
-function toSession(row: DatabaseSession, patientName: string, repetitions: DatabaseRepetition[] = []): SessionActivity {
+function toSession(row: DatabaseSession, patientName: string, prescriptionMap: Map<string, DatabasePrescription>, repetitions: DatabaseRepetition[] = []): SessionActivity {
+  const prescription = prescriptionMap.get(row.prescription_id);
+  const exercise = prescription && (Array.isArray(prescription.exercise) ? prescription.exercise[0] : prescription.exercise);
   return {
     id: row.id,
     patientId: row.patient_id,
+    prescriptionId: row.prescription_id,
     patientName,
+    exerciseTitle: exercise?.title ?? null,
+    exerciseType: exercise?.exercise_type ?? null,
+    affectedSide: exercise?.affected_side ?? null,
+    constraints: prescription ? parseConstraints(prescription.constraints) : null,
     startedAt: row.started_at,
     endedAt: row.ended_at,
     completedRepetitions: row.completed_repetitions,
     targetMetRepetitions: row.target_met_repetitions,
     stoppedByPatient: row.stopped_by_patient,
     reportedDiscomfort: row.reported_discomfort,
+    trackingQuality: row.tracking_quality,
     feedbackEvents: Array.isArray(row.feedback_events)
       ? row.feedback_events.flatMap((item) => { const parsed = feedbackEventSchema.safeParse(item); return parsed.success ? [parsed.data] : []; }) : [],
     repetitions: repetitions.map((item) => {
@@ -238,7 +272,7 @@ async function readSessionRepetitions(supabase: NonNullable<Awaited<ReturnType<t
   return { ok: true as const, values };
 }
 
-function patientRecord(row: DatabasePatient, displayName: string, calibrationDate: string | null, activePrescriptionCount: number, recentSessionCount: number): PatientSummary {
+function patientRecord(row: DatabasePatient, displayName: string, calibrationDate: string | null, activePrescriptionCount: number, recentSessionCount: number | null): PatientSummary {
   return {
     id: row.id,
     profileId: row.profile_id,
@@ -253,11 +287,12 @@ function patientRecord(row: DatabasePatient, displayName: string, calibrationDat
   };
 }
 
-function toConcern(row: { id: string; patient_id: string; original_text: string; review_status: ConcernSummary["reviewStatus"]; created_at: string }, patientName: string): ConcernSummary {
-  return { id: row.id, patientId: row.patient_id, patientName, originalText: row.original_text, reviewStatus: row.review_status, createdAt: row.created_at };
+function toConcern(row: DatabaseConcern, patientName: string): ConcernSummary {
+  return { id: row.id, patientId: row.patient_id, sessionId: row.session_id, patientName, originalText: row.original_text,
+    reviewStatus: row.review_status, therapistResponse: row.therapist_response, reviewedAt: row.reviewed_at, createdAt: row.created_at };
 }
 
-export async function getTherapistOverview(therapistId: string, search = ""): Promise<WorkflowResult<TherapistOverview>> {
+export async function getTherapistOverview(therapistId: string, options: { search?: string; side?: AffectedSide | ""; activity?: "recent" | "none" | "" } = {}): Promise<WorkflowResult<TherapistOverview>> {
   const supabase = await getServerSupabaseClient();
   if (!supabase) return { ok: false, error: "unconfigured" };
 
@@ -271,26 +306,39 @@ export async function getTherapistOverview(therapistId: string, search = ""): Pr
     const rows = (patientResult.data ?? []) as DatabasePatient[];
     const ids = rows.map((row) => row.id);
     const linkedProfileIds = rows.flatMap((row) => row.profile_id ? [row.profile_id] : []);
+    const recentCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const warnings: string[] = [];
-    const [profileResult, prescriptionResult, sessionResult, concernResult, twinResult] = await Promise.all([
+    const [profileResult, prescriptionResult, sessionResult, concernResult, twinResult, recentCountResult, concernCountResult] = await Promise.all([
       linkedProfileIds.length ? supabase.from("profiles").select("id, display_name").in("id", linkedProfileIds) : Promise.resolve({ data: [], error: null }),
-      ids.length ? supabase.from("prescriptions").select("id, patient_id, status, exercise_id, constraints, patient_instructions, reference_motion_id, created_at").in("patient_id", ids) : Promise.resolve({ data: [], error: null }),
-      ids.length ? supabase.from("sessions").select("id, patient_id, started_at, ended_at, completed_repetitions, target_met_repetitions, stopped_by_patient, reported_discomfort, feedback_events").in("patient_id", ids).order("started_at", { ascending: false }).limit(8) : Promise.resolve({ data: [], error: null }),
-      ids.length ? supabase.from("concerns").select("id, patient_id, original_text, review_status, created_at").in("patient_id", ids).eq("review_status", "open").order("created_at", { ascending: false }).limit(8) : Promise.resolve({ data: [], error: null }),
+      ids.length ? supabase.from("prescriptions").select("id, patient_id, status, exercise_id, constraints, patient_instructions, reference_motion_id, created_at, exercise:exercises(id, title, instructions, exercise_type, affected_side, camera_view, constraints, approved_at, created_at)").in("patient_id", ids) : Promise.resolve({ data: [], error: null }),
+      ids.length ? supabase.from("sessions").select("id, patient_id, prescription_id, started_at, ended_at, completed_repetitions, target_met_repetitions, tracking_quality, stopped_by_patient, reported_discomfort, feedback_events").in("patient_id", ids).order("started_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+      ids.length ? supabase.from("concerns").select("id, patient_id, session_id, original_text, review_status, therapist_response, reviewed_at, created_at").in("patient_id", ids).eq("review_status", "open").order("created_at", { ascending: false }).limit(8) : Promise.resolve({ data: [], error: null }),
       ids.length ? supabase.from("digital_twins").select("patient_id, calibrated_at").in("patient_id", ids) : Promise.resolve({ data: [], error: null }),
+      ids.length ? supabase.from("sessions").select("id", { count: "exact", head: true }).in("patient_id", ids).gte("started_at", recentCutoff) : Promise.resolve({ data: [], count: 0, error: null }),
+      ids.length ? supabase.from("concerns").select("id", { count: "exact", head: true }).in("patient_id", ids).eq("review_status", "open") : Promise.resolve({ data: [], count: 0, error: null }),
     ]);
     if (profileResult.error) warnings.push("Some linked patient profile names could not be loaded.");
     if (prescriptionResult.error) warnings.push("Prescription counts are temporarily unavailable.");
     if (sessionResult.error) warnings.push("Recent session activity is temporarily unavailable.");
     if (concernResult.error) warnings.push("Patient concern status is temporarily unavailable.");
     if (twinResult.error) warnings.push("Calibration status is temporarily unavailable.");
+    if (recentCountResult.error) warnings.push("The 30-day session count is temporarily unavailable.");
+    if (concernCountResult.error) warnings.push("The open concern count is temporarily unavailable.");
 
     const profileNames = new Map<string, string>((profileResult.data ?? []).map((row: { id: string; display_name: string }) => [row.id, row.display_name]));
-    const prescriptions = (prescriptionResult.data ?? []) as Array<{ patient_id: string; status: PrescriptionSummary["status"] }>;
+    const prescriptions = (prescriptionResult.data ?? []) as DatabasePrescription[];
+    const prescriptionMap = new Map(prescriptions.map((item) => [item.id, item]));
     const sessions = (sessionResult.data ?? []) as DatabaseSession[];
+    const activityCounts = await Promise.all(rows.map(async (row) => {
+      const result = await supabase.from("sessions").select("id", { count: "exact", head: true })
+        .eq("patient_id", row.id).gte("started_at", recentCutoff);
+      return { patientId: row.id, count: result.error ? null : result.count ?? 0 };
+    }));
+    if (activityCounts.some((item) => item.count === null)) warnings.push("Some 30-day activity counts are temporarily unavailable.");
+    const activityByPatient = new Map(activityCounts.map((item) => [item.patientId, item.count]));
     const repetitionResult = await readSessionRepetitions(supabase, sessions.map((row) => row.id));
     if (!repetitionResult.ok) warnings.push("Recent repetition details are temporarily unavailable.");
-    const concerns = (concernResult.data ?? []) as Array<{ id: string; patient_id: string; original_text: string; review_status: ConcernSummary["reviewStatus"]; created_at: string }>;
+    const concerns = (concernResult.data ?? []) as DatabaseConcern[];
     const twins = new Map<string, string>((twinResult.data ?? []).map((row: { patient_id: string; calibrated_at: string }) => [row.patient_id, row.calibrated_at]));
     const patientNames = new Map(rows.map((row) => [row.id, row.profile_id ? (profileNames.get(row.profile_id) ?? row.display_label) : row.display_label]));
     const patientList = rows.map((row) => patientRecord(
@@ -298,11 +346,15 @@ export async function getTherapistOverview(therapistId: string, search = ""): Pr
       row.profile_id ? (profileNames.get(row.profile_id) ?? row.display_label) : row.display_label,
       twins.get(row.id) ?? null,
       prescriptions.filter((item) => item.patient_id === row.id && item.status === "active").length,
-      sessions.filter((item) => item.patient_id === row.id).length,
+      activityByPatient.get(row.id) ?? null,
     ));
-    const filteredPatients = search.trim()
-      ? patientList.filter((patient) => `${patient.displayName} ${patient.displayLabel}`.toLowerCase().includes(search.trim().toLowerCase()))
-      : patientList;
+    const filteredPatients = patientList.filter((patient) => {
+      const searchMatches = !options.search?.trim() || `${patient.displayName} ${patient.displayLabel}`.toLowerCase().includes(options.search.trim().toLowerCase());
+      const sideMatches = !options.side || patient.affectedSide === options.side;
+      const activityMatches = !options.activity || patient.recentSessionCount !== null
+        && (options.activity === "recent" ? patient.recentSessionCount > 0 : patient.recentSessionCount === 0);
+      return searchMatches && sideMatches && activityMatches;
+    });
     const exerciseRows = (exerciseResult.data ?? []) as DatabaseExercise[];
 
     return {
@@ -311,7 +363,9 @@ export async function getTherapistOverview(therapistId: string, search = ""): Pr
         patients: filteredPatients,
         exercises: exerciseRows.map((row) => toExercise(row)),
         activePrescriptionCount: prescriptions.filter((item) => item.status === "active").length,
-        recentSessions: sessions.map((row) => toSession(row, patientNames.get(row.patient_id) ?? "Assigned patient", repetitionResult.ok ? repetitionResult.values.get(row.id) : [])),
+        recentSessionCount: recentCountResult.error ? null : recentCountResult.count ?? 0,
+        openConcernCount: concernCountResult.error ? null : concernCountResult.count ?? 0,
+        recentSessions: sessions.slice(0, 8).map((row) => toSession(row, patientNames.get(row.patient_id) ?? "Assigned patient", prescriptionMap, repetitionResult.ok ? repetitionResult.values.get(row.id) : [])),
         openConcerns: concerns.map((row) => toConcern(row, patientNames.get(row.patient_id) ?? "Assigned patient")),
         warnings,
       },
@@ -335,8 +389,8 @@ export async function getTherapistPatientDetail(therapistId: string, patientId: 
     const [profileResult, prescriptionResult, sessionResult, concernResult, twinResult] = await Promise.all([
       patient.profile_id ? supabase.from("profiles").select("display_name").eq("id", patient.profile_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
       supabase.from("prescriptions").select("id, patient_id, exercise_id, status, constraints, patient_instructions, reference_motion_id, created_at, exercise:exercises(id, title, instructions, exercise_type, affected_side, camera_view, constraints, approved_at, created_at)").eq("patient_id", patientId).order("created_at", { ascending: false }),
-      supabase.from("sessions").select("id, patient_id, started_at, ended_at, completed_repetitions, target_met_repetitions, stopped_by_patient, reported_discomfort, feedback_events").eq("patient_id", patientId).order("started_at", { ascending: false }).limit(20),
-      supabase.from("concerns").select("id, patient_id, original_text, review_status, created_at").eq("patient_id", patientId).order("created_at", { ascending: false }),
+      supabase.from("sessions").select("id, patient_id, prescription_id, started_at, ended_at, completed_repetitions, target_met_repetitions, tracking_quality, stopped_by_patient, reported_discomfort, feedback_events").eq("patient_id", patientId).order("started_at", { ascending: false }).limit(50),
+      supabase.from("concerns").select("id, patient_id, session_id, original_text, review_status, therapist_response, reviewed_at, created_at").eq("patient_id", patientId).order("created_at", { ascending: false }),
       supabase.from("digital_twins").select("calibrated_at").eq("patient_id", patientId).maybeSingle(),
     ]);
     if (prescriptionResult.error || sessionResult.error || concernResult.error || twinResult.error) return { ok: false, error: "unavailable" };
@@ -361,10 +415,11 @@ export async function getTherapistPatientDetail(therapistId: string, patientId: 
       return mapped;
     });
     const sessionRows = (sessionResult.data ?? []) as DatabaseSession[];
+    const prescriptionMap = new Map(prescriptionRows.map((item) => [item.id, item]));
     const repetitionResult = await readSessionRepetitions(supabase, sessionRows.map((row) => row.id));
     if (!repetitionResult.ok) return { ok: false, error: "unavailable" };
-    const sessions = sessionRows.map((row) => toSession(row, name, repetitionResult.values.get(row.id)));
-    const concerns = (concernResult.data ?? []).map((row: { id: string; patient_id: string; original_text: string; review_status: ConcernSummary["reviewStatus"]; created_at: string }) => toConcern(row, name));
+    const sessions = sessionRows.map((row) => toSession(row, name, prescriptionMap, repetitionResult.values.get(row.id)));
+    const concerns = ((concernResult.data ?? []) as DatabaseConcern[]).map((row) => toConcern(row, name));
     const activeCount = prescriptions.filter((row) => row.status === "active").length;
     return {
       ok: true,
@@ -380,6 +435,32 @@ export async function getTherapistPatientDetail(therapistId: string, patientId: 
   }
 }
 
+export async function getTherapistConcerns(therapistId: string, status: "open" | "reviewed" | "all"): Promise<WorkflowResult<ConcernSummary[]>> {
+  const supabase = await getServerSupabaseClient();
+  if (!supabase) return { ok: false, error: "unconfigured" };
+  try {
+    const patientResult = await supabase.from("patients").select("id, profile_id, display_label").eq("therapist_id", therapistId);
+    if (patientResult.error) return { ok: false, error: "unavailable" };
+    const patients = (patientResult.data ?? []) as Array<{ id: string; profile_id: string | null; display_label: string }>;
+    if (!patients.length) return { ok: true, value: [] };
+    let query = supabase.from("concerns").select("id, patient_id, session_id, original_text, review_status, therapist_response, reviewed_at, created_at")
+      .in("patient_id", patients.map((patient) => patient.id)).order("created_at", { ascending: false }).limit(100);
+    if (status !== "all") query = query.eq("review_status", status);
+    const concernResult = await query;
+    if (concernResult.error) return { ok: false, error: "unavailable" };
+    const linkedProfiles = patients.flatMap((patient) => patient.profile_id ? [patient.profile_id] : []);
+    const profileResult = linkedProfiles.length
+      ? await supabase.from("profiles").select("id, display_name").in("id", linkedProfiles)
+      : { data: [], error: null };
+    if (profileResult.error) return { ok: false, error: "unavailable" };
+    const names = new Map((profileResult.data ?? []).map((row: { id: string; display_name: string }) => [row.id, row.display_name]));
+    const patientNames = new Map(patients.map((patient) => [patient.id, patient.profile_id ? (names.get(patient.profile_id) ?? patient.display_label) : patient.display_label]));
+    return { ok: true, value: ((concernResult.data ?? []) as DatabaseConcern[]).map((row) => toConcern(row, patientNames.get(row.patient_id) ?? "Assigned patient")) };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
+}
+
 export async function getPatientPortal(profileId: string): Promise<WorkflowResult<PatientPortal>> {
   const supabase = await getServerSupabaseClient();
   if (!supabase) return { ok: false, error: "unconfigured" };
@@ -389,16 +470,22 @@ export async function getPatientPortal(profileId: string): Promise<WorkflowResul
       .select("id, profile_id, display_label, affected_side, rehabilitation_notes, created_at")
       .eq("profile_id", profileId).maybeSingle();
     if (patientError) return { ok: false, error: "unavailable" };
-    if (!patientData) return { ok: true, value: { patient: null, prescriptions: [], sessions: [] } };
+    if (!patientData) return { ok: true, value: { patient: null, prescriptions: [], sessions: [], concerns: [] } };
     const patient = patientData as DatabasePatient;
-    const [prescriptionResult, sessionResult, twinResult] = await Promise.all([
+    const [prescriptionResult, sessionResult, twinResult, concernResult] = await Promise.all([
       supabase.from("prescriptions").select("id, patient_id, exercise_id, status, constraints, patient_instructions, reference_motion_id, created_at, exercise:exercises(id, title, instructions, exercise_type, affected_side, camera_view, constraints, approved_at, created_at)").eq("patient_id", patient.id).eq("status", "active").order("created_at", { ascending: false }),
-      supabase.from("sessions").select("id, patient_id, started_at, ended_at, completed_repetitions, target_met_repetitions, stopped_by_patient, reported_discomfort, feedback_events").eq("patient_id", patient.id).order("started_at", { ascending: false }).limit(10),
+      supabase.from("sessions").select("id, patient_id, prescription_id, started_at, ended_at, completed_repetitions, target_met_repetitions, tracking_quality, stopped_by_patient, reported_discomfort, feedback_events").eq("patient_id", patient.id).order("started_at", { ascending: false }).limit(50),
       supabase.from("digital_twins").select("calibrated_at").eq("patient_id", patient.id).maybeSingle(),
+      supabase.from("concerns").select("id, patient_id, session_id, original_text, review_status, therapist_response, reviewed_at, created_at").eq("patient_id", patient.id).order("created_at", { ascending: false }),
     ]);
-    if (prescriptionResult.error || sessionResult.error || twinResult.error) return { ok: false, error: "unavailable" };
+    if (prescriptionResult.error || sessionResult.error || twinResult.error || concernResult.error) return { ok: false, error: "unavailable" };
     const prescriptions = ((prescriptionResult.data ?? []) as DatabasePrescription[]).map(toPrescription);
     const sessionRows = (sessionResult.data ?? []) as DatabaseSession[];
+    const historyPrescriptionResult = sessionRows.length ? await supabase.from("prescriptions")
+      .select("id, patient_id, exercise_id, status, constraints, patient_instructions, reference_motion_id, created_at, exercise:exercises(id, title, instructions, exercise_type, affected_side, camera_view, constraints, approved_at, created_at)")
+      .in("id", [...new Set(sessionRows.map((row) => row.prescription_id))]) : { data: [], error: null };
+    if (historyPrescriptionResult.error) return { ok: false, error: "unavailable" };
+    const historyPrescriptionMap = new Map(((historyPrescriptionResult.data ?? []) as DatabasePrescription[]).map((item) => [item.id, item]));
     const repetitionResult = await readSessionRepetitions(supabase, sessionRows.map((row) => row.id));
     if (!repetitionResult.ok) return { ok: false, error: "unavailable" };
     return {
@@ -406,7 +493,8 @@ export async function getPatientPortal(profileId: string): Promise<WorkflowResul
       value: {
         patient: patientRecord(patient, patient.display_label, twinResult.data?.calibrated_at ?? null, prescriptions.length, (sessionResult.data ?? []).length),
         prescriptions,
-        sessions: sessionRows.map((row) => toSession(row, patient.display_label, repetitionResult.values.get(row.id))),
+        sessions: sessionRows.map((row) => toSession(row, patient.display_label, historyPrescriptionMap, repetitionResult.values.get(row.id))),
+        concerns: ((concernResult.data ?? []) as DatabaseConcern[]).map((row) => toConcern(row, patient.display_label)),
       },
     };
   } catch {
@@ -419,7 +507,7 @@ export async function getPatientPrescriptionContext(profileId: string, prescript
   exercise: ExerciseSummary;
   instructions: string;
   referenceMotion: ReferenceMotion | null;
-  twinProfile: { patientId: string; proportions: unknown; calibratedAt: string; schemaVersion: string } | null;
+  twinProfile: DigitalTwinProfile | null;
 }>> {
   const supabase = await getServerSupabaseClient();
   if (!supabase) return { ok: false, error: "unconfigured" };
@@ -467,7 +555,7 @@ export async function getPatientPrescriptionContext(profileId: string, prescript
         exercise: toExercise(exerciseRow),
         instructions: row.patient_instructions,
         referenceMotion,
-        twinProfile: twinData ? { patientId: patientData.id, proportions: twinData.proportions, calibratedAt: twinData.calibrated_at, schemaVersion: twinData.schema_version } : null,
+        twinProfile: twinData ? parseDigitalTwinProfile(patientData.id, twinData.proportions, twinData.calibrated_at, twinData.schema_version) : null,
       },
     };
   } catch {

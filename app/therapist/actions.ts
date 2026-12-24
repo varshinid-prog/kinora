@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getPlatformAccount } from "@/lib/supabase/account";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
-import { exerciseAssignmentInputSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
+import { exerciseAssignmentInputSchema, prescriptionStatusInputSchema, therapistConcernReviewSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
 import { validateReferenceForAssignment } from "@/lib/services/movement-validation";
 
 export interface FormActionState {
   message: string;
+  success?: boolean;
 }
 
 function stringField(data: FormData, key: string): string {
@@ -103,6 +104,7 @@ export async function createExerciseAndAssign(_previous: FormActionState, formDa
     return { message: "Record and accept one reference repetition before saving this assignment." };
   }
 
+  const movementLimitEnabled = checked(formData, "movementLimitEnabled");
   const constraints = {
     targetMinDegrees: numberField(formData, "targetMinDegrees"),
     targetMaxDegrees: numberField(formData, "targetMaxDegrees"),
@@ -118,7 +120,7 @@ export async function createExerciseAndAssign(_previous: FormActionState, formDa
     rules: [
       { key: "torso_deviation" as const, enabled: checked(formData, "torsoDeviationEnabled") },
       { key: "elbow_flexion" as const, enabled: checked(formData, "elbowFlexionEnabled") },
-      { key: "movement_limit" as const, enabled: checked(formData, "movementLimitEnabled"), thresholdDegrees: numberField(formData, "movementLimitDegrees") },
+      { key: "movement_limit" as const, enabled: movementLimitEnabled, thresholdDegrees: movementLimitEnabled ? numberField(formData, "movementLimitDegrees") : undefined },
       { key: "movement_speed" as const, enabled: checked(formData, "movementSpeedEnabled") },
     ],
   };
@@ -159,5 +161,65 @@ export async function createExerciseAndAssign(_previous: FormActionState, formDa
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
     return { message: "Kinora could not save this prescription. Check your connection and try again." };
+  }
+}
+
+export async function reviewPatientConcern(_previous: FormActionState, formData: FormData): Promise<FormActionState> {
+  const account = await getPlatformAccount();
+  if (account.status !== "ready" || account.role !== "therapist") return { message: "Your therapist session could not be verified. Sign in again." };
+  const supabase = await getServerSupabaseClient();
+  if (!supabase) return { message: "Concern review is unavailable because the platform is not configured." };
+  const parsed = therapistConcernReviewSchema.safeParse({ concernId: stringField(formData, "concernId"), response: stringField(formData, "response") });
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Review the response before saving." };
+  try {
+    const { data, error } = await supabase.from("concerns").update({
+      review_status: "reviewed",
+      reviewed_at: new Date().toISOString(),
+      therapist_response: parsed.data.response || null,
+    }).eq("id", parsed.data.concernId).select("patient_id").maybeSingle();
+    if (error || !data) return { message: "This concern is unavailable to your therapist account." };
+    revalidatePath("/therapist");
+    revalidatePath("/therapist/concerns");
+    revalidatePath("/patient");
+    revalidatePath(`/therapist/patients/${data.patient_id}`);
+    return { message: "Concern marked reviewed.", success: true };
+  } catch {
+    return { message: "Kinora could not save this review. Try again." };
+  }
+}
+
+export async function setPrescriptionStatus(_previous: FormActionState, formData: FormData): Promise<FormActionState> {
+  const account = await getPlatformAccount();
+  if (account.status !== "ready" || account.role !== "therapist") return { message: "Your therapist session could not be verified. Sign in again." };
+  const parsed = prescriptionStatusInputSchema.safeParse({
+    patientId: stringField(formData, "patientId"),
+    prescriptionId: stringField(formData, "prescriptionId"),
+    status: stringField(formData, "status"),
+  });
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Select a valid prescription status." };
+  const supabase = await getServerSupabaseClient();
+  if (!supabase) return { message: "Prescription status is unavailable because the platform is not configured." };
+  try {
+    const { data: current, error: readError } = await supabase.from("prescriptions").select("id, status")
+      .eq("id", parsed.data.prescriptionId).eq("patient_id", parsed.data.patientId).maybeSingle();
+    if (readError || !current) return { message: "This prescription is unavailable to your therapist account." };
+    if (current.status === parsed.data.status) return { message: "Prescription status is unchanged." };
+    const transitions: Record<string, string[]> = {
+      active: ["paused", "completed", "cancelled"],
+      paused: ["active", "completed", "cancelled"],
+      completed: [],
+      cancelled: [],
+    };
+    if (!transitions[current.status]?.includes(parsed.data.status)) return { message: "Completed or cancelled prescriptions cannot be restarted. Create a new assignment instead." };
+    const { data, error } = await supabase.from("prescriptions").update({ status: parsed.data.status })
+      .eq("id", parsed.data.prescriptionId).eq("patient_id", parsed.data.patientId).select("id").maybeSingle();
+    if (error || !data) return { message: "Kinora could not update this prescription. Check the connection and try again." };
+    revalidatePath("/therapist");
+    revalidatePath("/therapist/patients");
+    revalidatePath(`/therapist/patients/${parsed.data.patientId}`);
+    revalidatePath("/patient");
+    return { message: "Prescription status updated.", success: true };
+  } catch {
+    return { message: "Kinora could not update this prescription. Check the connection and try again." };
   }
 }

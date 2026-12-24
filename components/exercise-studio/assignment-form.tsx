@@ -6,7 +6,7 @@ import { MotionRecorder, ReferenceMotionPlayer } from "@/components/movement-eng
 import type { AffectedSide, MovementIntegrationError, ReferenceMotion } from "@/types/contracts";
 
 export interface AssignablePatient { id: string; displayName: string; affectedSide: string | null }
-const numeric = (name: string, label: string, value: number, min: number, max: number, step = 1) => <label className="workflow-field" key={name}>{label}<input type="number" name={name} required min={min} max={max} step={step} defaultValue={value} /></label>;
+const numeric = (name: string, label: string, value: number, min: number, max: number, step = 1, required = true) => <label className="workflow-field" key={name}>{label}<input type="number" name={name} required={required} min={min} max={max} step={step} defaultValue={value} /></label>;
 
 export function AssignmentForm({ action, patients }: { action: (state: FormActionState, formData: FormData) => Promise<FormActionState>; patients: AssignablePatient[] }) {
   const [state, formAction, pending] = useActionState(action, { message: "" });
@@ -28,7 +28,7 @@ export function AssignmentForm({ action, patients }: { action: (state: FormActio
     </fieldset>
     <fieldset className="form-group"><legend>Prescribed range &amp; quality limits</legend><div className="form-grid">
       {numeric("targetMinDegrees", "Target minimum (degrees)", 70, 0, 180)}{numeric("targetMaxDegrees", "Target maximum (degrees)", 100, 0, 180)}{numeric("targetToleranceDegrees", "Target tolerance (degrees)", 10, 0, 45)}{numeric("prescribedMaxDegrees", "Prescribed maximum (degrees)", 120, 0, 180)}{numeric("maxTorsoDeviationDegrees", "Maximum torso deviation (degrees)", 10, 0, 90)}{numeric("maxElbowFlexionDegrees", "Maximum elbow flexion (degrees)", 20, 0, 180)}{numeric("repetitions", "Repetitions per set", 8, 1, 100)}{numeric("sets", "Number of sets", 2, 1, 20)}{numeric("holdDurationMs", "Target hold (milliseconds)", 500, 0, 10000, 100)}
-      {numeric("minSpeedDegreesPerSecond", "Minimum speed (degrees/second, optional)", 8, 0, 360)}{numeric("maxSpeedDegreesPerSecond", "Maximum speed (degrees/second, optional)", 90, 1, 360)}{numeric("movementLimitDegrees", "Additional movement limit (degrees)", 110, 1, 180)}
+      {numeric("minSpeedDegreesPerSecond", "Minimum speed (degrees/second, optional)", 8, 0, 360, 1, false)}{numeric("maxSpeedDegreesPerSecond", "Maximum speed (degrees/second, optional)", 90, 1, 360, 1, false)}{numeric("movementLimitDegrees", "Additional movement limit (degrees)", 110, 1, 180, 1, false)}
     </div><p className="muted-copy">The prescribed maximum is always monitored. The optional additional movement limit can set a lower threshold; the camera estimate is not a guaranteed physical cutoff.</p>
       <div className="rule-list">{[["torsoDeviationEnabled", "Monitor torso deviation"], ["elbowFlexionEnabled", "Monitor elbow flexion"], ["movementLimitEnabled", "Apply additional movement limit"], ["movementSpeedEnabled", "Monitor movement speed"]].map(([name, label]) => <label className="check-field" key={name}><input type="checkbox" name={name} defaultChecked />{label}</label>)}</div>
     </fieldset>
