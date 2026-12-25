@@ -33,7 +33,7 @@ export interface RepetitionResult { index: number; startedAtMs: number; complete
 export interface SessionSummary { id: string; prescriptionId: string; patientId: string; startedAt: string; endedAt: string; completedRepetitions: number; targetMetRepetitions: number; repetitions: RepetitionResult[]; feedbackEvents: FeedbackEvent[]; trackingQuality: number; stoppedByPatient: boolean; reportedDiscomfort: boolean }
 export interface PatientConcern { id: string; patientId: string; sessionId?: string; originalText: string; createdAt: string; reviewStatus: "open" | "reviewed" }
 export interface PatientProfile { id: string; displayName: string; therapistId: string; createdAt: string }
-export type IntegrationErrorCode = "camera_permission_denied" | "camera_unavailable" | "model_load_failed" | "tracking_unavailable" | "invalid_motion" | "session_failed";
+export type IntegrationErrorCode = "camera_permission_denied" | "camera_unavailable" | "model_load_failed" | "tracking_unavailable" | "invalid_motion" | "session_failed" | "calibration_failed" | "viewer_unavailable";
 export interface MovementIntegrationError { code: IntegrationErrorCode; message: string; recoverable: boolean }
 export interface MotionRecorderProps {
   exerciseType: ExerciseType;
@@ -41,11 +41,18 @@ export interface MotionRecorderProps {
   onRecordingComplete: (referenceMotion: ReferenceMotion) => void;
   onError?: (error: MovementIntegrationError) => void;
 }
+export interface PatientCalibrationProps {
+  patientId: string;
+  onComplete: (profile: DigitalTwinProfile) => void | Promise<void>;
+  onError?: (error: MovementIntegrationError) => void;
+}
 export interface DigitalTwinViewerProps {
   profile?: DigitalTwinProfile;
   motion?: ReferenceMotion;
+  constraints?: ExerciseConstraints;
   playing?: boolean;
   onReady?: () => void;
+  onPlaybackEnd?: () => void;
   onError?: (error: MovementIntegrationError) => void;
 }
 export interface LiveExerciseSessionProps {
@@ -56,6 +63,21 @@ export interface LiveExerciseSessionProps {
   onSessionComplete: (summary: SessionSummary) => void;
   onError?: (error: MovementIntegrationError) => void;
 }
+
+export const bodyProportionsSchema = z.object({
+  shoulderWidthRatio: z.number().finite().positive().max(2),
+  torsoLengthRatio: z.number().finite().positive().max(2),
+  upperArmLengthRatio: z.number().finite().positive().max(2),
+  forearmLengthRatio: z.number().finite().positive().max(2),
+  sampleCount: z.number().int().min(1).max(10_000),
+}).strict();
+
+export const digitalTwinProfileSchema = z.object({
+  patientId: z.uuid(),
+  proportions: bodyProportionsSchema,
+  calibratedAt: z.iso.datetime(),
+  schemaVersion: z.literal(contractVersion),
+}).strict();
 
 const landmarkSchema = z.object({ name: z.string().min(1), x: z.number().finite().min(0).max(1), y: z.number().finite().min(0).max(1), z: z.number().finite().optional(), visibility: z.number().min(0).max(1), presence: z.number().min(0).max(1).optional() });
 export const motionFrameSchema = z.object({ timestampMs: z.number().nonnegative(), landmarks: z.array(landmarkSchema), confidence: z.number().min(0).max(1) });

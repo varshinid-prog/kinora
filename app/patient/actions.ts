@@ -1,15 +1,44 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { SessionSummary } from "@/types/contracts";
+import { digitalTwinProfileSchema, type SessionSummary } from "@/types/contracts";
 import { getPlatformAccount } from "@/lib/supabase/account";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
 import { getPatientPrescriptionContext, toSessionPersistenceRows } from "@/lib/services/workflows";
 import { sessionSummarySchema, validatePatientSessionSummary } from "@/lib/services/movement-validation";
 import { patientConcernInputSchema } from "@/lib/services/workflow-schemas";
+import { parseDigitalTwinProfile } from "@/lib/services/digital-twin-profile";
+import { CALIBRATION_MIN_FRAMES } from "@/lib/twin/calibration";
 
 export type SaveSessionResult = { ok: true; sessionId: string } | { ok: false; message: string };
 export interface PatientConcernActionState { message: string; success?: boolean }
+
+export async function savePatientCalibration(value: unknown): Promise<{ ok: true; calibratedAt: string } | { ok: false; message: string }> {
+  const account = await getPlatformAccount();
+  if (account.status !== "ready" || account.role !== "patient") return { ok: false, message: "Your patient session could not be verified. Sign in again." };
+  const parsed = digitalTwinProfileSchema.safeParse(value);
+  if (!parsed.success) return { ok: false, message: "Calibration profile was invalid and was not saved." };
+  const supabase = await getServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Calibration saving is not configured. Retry when the platform is available." };
+  try {
+    const patient = await supabase.from("patients").select("id").eq("profile_id", account.id).maybeSingle();
+    if (patient.error || !patient.data) return { ok: false, message: "Your patient record could not be verified." };
+    if (parsed.data.patientId !== patient.data.id) return { ok: false, message: "This calibration does not belong to your patient record." };
+    if (parsed.data.proportions.sampleCount < CALIBRATION_MIN_FRAMES) return { ok: false, message: "Calibration did not include enough reliable pose samples." };
+    const validated = parseDigitalTwinProfile(patient.data.id, parsed.data.proportions, parsed.data.calibratedAt, parsed.data.schemaVersion);
+    if (!validated) return { ok: false, message: "Calibration profile was outside the supported range." };
+    const { data, error } = await supabase.from("digital_twins").upsert({ patient_id: patient.data.id,
+      proportions: validated.proportions, calibrated_at: validated.calibratedAt, schema_version: validated.schemaVersion },
+    { onConflict: "patient_id" }).select("patient_id, calibrated_at").maybeSingle();
+    if (error || !data || data.patient_id !== patient.data.id) return { ok: false, message: "Kinora could not save calibration. Your camera has stopped; retry when your connection is available." };
+    revalidatePath("/patient");
+    revalidatePath(`/therapist/patients/${patient.data.id}`);
+    revalidatePath("/therapist");
+    return { ok: true, calibratedAt: data.calibrated_at };
+  } catch {
+    return { ok: false, message: "Kinora could not save calibration. Your camera has stopped; retry when your connection is available." };
+  }
+}
 
 export async function submitPatientConcern(_previous: PatientConcernActionState, formData: FormData): Promise<PatientConcernActionState> {
   const account = await getPlatformAccount();

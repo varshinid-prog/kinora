@@ -103,6 +103,7 @@ export interface TherapistOverview {
 
 export interface PatientDetail {
   patient: PatientSummary;
+  twinProfile: DigitalTwinProfile | null;
   prescriptions: PrescriptionSummary[];
   sessions: SessionActivity[];
   concerns: ConcernSummary[];
@@ -110,6 +111,7 @@ export interface PatientDetail {
 
 export interface PatientPortal {
   patient: PatientSummary | null;
+  twinProfile: DigitalTwinProfile | null;
   prescriptions: PrescriptionSummary[];
   sessions: SessionActivity[];
   concerns: ConcernSummary[];
@@ -391,7 +393,7 @@ export async function getTherapistPatientDetail(therapistId: string, patientId: 
       supabase.from("prescriptions").select("id, patient_id, exercise_id, status, constraints, patient_instructions, reference_motion_id, created_at, exercise:exercises(id, title, instructions, exercise_type, affected_side, camera_view, constraints, approved_at, created_at)").eq("patient_id", patientId).order("created_at", { ascending: false }),
       supabase.from("sessions").select("id, patient_id, prescription_id, started_at, ended_at, completed_repetitions, target_met_repetitions, tracking_quality, stopped_by_patient, reported_discomfort, feedback_events").eq("patient_id", patientId).order("started_at", { ascending: false }).limit(50),
       supabase.from("concerns").select("id, patient_id, session_id, original_text, review_status, therapist_response, reviewed_at, created_at").eq("patient_id", patientId).order("created_at", { ascending: false }),
-      supabase.from("digital_twins").select("calibrated_at").eq("patient_id", patientId).maybeSingle(),
+      supabase.from("digital_twins").select("proportions, calibrated_at, schema_version").eq("patient_id", patientId).maybeSingle(),
     ]);
     if (prescriptionResult.error || sessionResult.error || concernResult.error || twinResult.error) return { ok: false, error: "unavailable" };
 
@@ -425,6 +427,7 @@ export async function getTherapistPatientDetail(therapistId: string, patientId: 
       ok: true,
       value: {
         patient: patientRecord(patient, name, twinResult.data?.calibrated_at ?? null, activeCount, sessions.length),
+        twinProfile: twinResult.data ? parseDigitalTwinProfile(patientId, twinResult.data.proportions, twinResult.data.calibrated_at, twinResult.data.schema_version) : null,
         prescriptions,
         sessions,
         concerns,
@@ -470,12 +473,12 @@ export async function getPatientPortal(profileId: string): Promise<WorkflowResul
       .select("id, profile_id, display_label, affected_side, rehabilitation_notes, created_at")
       .eq("profile_id", profileId).maybeSingle();
     if (patientError) return { ok: false, error: "unavailable" };
-    if (!patientData) return { ok: true, value: { patient: null, prescriptions: [], sessions: [], concerns: [] } };
+    if (!patientData) return { ok: true, value: { patient: null, twinProfile: null, prescriptions: [], sessions: [], concerns: [] } };
     const patient = patientData as DatabasePatient;
     const [prescriptionResult, sessionResult, twinResult, concernResult] = await Promise.all([
       supabase.from("prescriptions").select("id, patient_id, exercise_id, status, constraints, patient_instructions, reference_motion_id, created_at, exercise:exercises(id, title, instructions, exercise_type, affected_side, camera_view, constraints, approved_at, created_at)").eq("patient_id", patient.id).eq("status", "active").order("created_at", { ascending: false }),
       supabase.from("sessions").select("id, patient_id, prescription_id, started_at, ended_at, completed_repetitions, target_met_repetitions, tracking_quality, stopped_by_patient, reported_discomfort, feedback_events").eq("patient_id", patient.id).order("started_at", { ascending: false }).limit(50),
-      supabase.from("digital_twins").select("calibrated_at").eq("patient_id", patient.id).maybeSingle(),
+      supabase.from("digital_twins").select("proportions, calibrated_at, schema_version").eq("patient_id", patient.id).maybeSingle(),
       supabase.from("concerns").select("id, patient_id, session_id, original_text, review_status, therapist_response, reviewed_at, created_at").eq("patient_id", patient.id).order("created_at", { ascending: false }),
     ]);
     if (prescriptionResult.error || sessionResult.error || twinResult.error || concernResult.error) return { ok: false, error: "unavailable" };
@@ -492,6 +495,7 @@ export async function getPatientPortal(profileId: string): Promise<WorkflowResul
       ok: true,
       value: {
         patient: patientRecord(patient, patient.display_label, twinResult.data?.calibrated_at ?? null, prescriptions.length, (sessionResult.data ?? []).length),
+        twinProfile: twinResult.data ? parseDigitalTwinProfile(patient.id, twinResult.data.proportions, twinResult.data.calibrated_at, twinResult.data.schema_version) : null,
         prescriptions,
         sessions: sessionRows.map((row) => toSession(row, patient.display_label, historyPrescriptionMap, repetitionResult.values.get(row.id))),
         concerns: ((concernResult.data ?? []) as DatabaseConcern[]).map((row) => toConcern(row, patient.display_label)),

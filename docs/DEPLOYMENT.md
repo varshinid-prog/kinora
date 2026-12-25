@@ -1,7 +1,7 @@
 # Local setup and deployment
 
 ## Local
-Requirements: supported Node.js LTS (project environment observed Node 24.18.0), npm (observed 11.16.0), Git. Run `npm ci`, `cp .env.example .env.local`, `npm run dev`; open `http://localhost:3000`. `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, then `npm start` verify production locally. Camera access requires localhost or HTTPS. Hosts with restrictive watcher limits may fail in dev mode; production start can be used for render verification.
+Requirements: supported Node.js LTS (project environment observed Node 24.18.0), npm (observed 11.16.0), Git. Run `npm ci`, `cp .env.example .env.local`, `npm run dev`; open `http://localhost:3000`. `npm ci` installs the pinned browser pose and procedural 3D dependencies from the lockfile. `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, then `npm start` verify production locally. Camera access requires localhost or HTTPS. Hosts with restrictive watcher limits may fail in dev mode; production start can be used for render verification.
 
 ## Environment
 `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are the browser-safe project URL and publishable key (blank in `.env.example`; configured locally and in Vercel). The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is supported as a compatibility alias. Never use service-role or secret keys in a browser or commit credentials. `LLM_API_KEY` is optional server-only future config.

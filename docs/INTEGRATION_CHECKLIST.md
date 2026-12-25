@@ -1,39 +1,48 @@
-# Developer 1 → Developer 2 integration checklist
+# Movement engine and platform integration
 
-## Branch inspection
+## Branch audit
 
-Checked `origin/feature/movement-engine` at `92bbb68` (2026-12-23). Its movement README documents reference capture/playback and live exercise assessment. No stable Milestone 4 calibration, twin, target-overlay or reference-comparison exports are present. `feature/platform` already contains the merged Milestone 3 exports; do not import movement internals or create substitutes.
+The latest inspected refs on 2026-12-25 are `feature/platform` at `4d465d329c44181e5065d846fe622fc521a09bdc`, `feature/movement-engine` at `92bbb68`, and `main` at `489d74db8ed799342654615ebfbb1cd18ff8d2d2`. Developer 1's branch contains Milestones 1–3 only: pose tracking/abduction assessment, reference capture/playback and live session assessment. No M4 calibration, procedural twin, target overlay or comparison export is present. This integration branch uses only those already documented contracts and leaves both developer branches untouched.
 
 ## Existing integrated exports
 
-| Export | Platform mount | Existing shared boundary |
+| Export | Platform mount | Contract / callback |
 |---|---|---|
-| `MotionRecorder` | Therapist assignment authoring | `MotionRecorderProps`: `exerciseType`, `affectedSide`, `onRecordingComplete(ReferenceMotion)`, optional typed `onError` |
-| `ReferenceMotionPlayer` | Therapist review and patient exercise detail | Existing `motion` prop; playback remains user-controlled and pose-only |
-| `LiveExerciseSession` | `components/patient-session/live-session-host.tsx` | `LiveExerciseSessionProps`: `prescription`, optional `referenceMotion`, optional `twinProfile`, `onFeedback`, `onSessionComplete(SessionSummary)`, optional typed `onError` |
+| `MotionRecorder` | Therapist assignment authoring | `MotionRecorderProps`: exercise type and side; emits a reviewed pose-only `ReferenceMotion`; typed capture errors |
+| `ReferenceMotionPlayer` | Therapist patient profile and patient exercise page | Existing `motion` prop; user-controlled projected 2D playback |
+| `LiveExerciseSession` | `components/patient-session/live-session-host.tsx` | Validated prescription plus optional profile/reference; feedback and one `SessionSummary`; session and repetition persistence remains in platform |
+| `PatientCalibration` | Authenticated patient workspace | `PatientCalibrationProps`: `patientId`, `onComplete(DigitalTwinProfile)`, optional typed error; camera and pose-only sample lifecycle owned by the component |
+| `DigitalTwinViewer` | Patient exercise preview and assigned therapist patient profile | `DigitalTwinViewerProps`: profile, optional reference/constraints, play state, ready/end/error callbacks; procedural Three.js articulated torso and arms |
 
-The current patient host mounts `LiveExerciseSession` with the validated prescription. It persists only the structured summary/repetitions. Do not pass reference or twin as if they were actively used by this engine.
+The client camera estimator and biomechanics stay in `lib/pose` and `lib/biomechanics`; Next.js app code does not import those internals directly for calibration. Browser calibration is a guided, front-view neutral hold. At least 20 samples over at least 1.2 seconds are required, with joint confidence ≥0.75, both arms relaxed, visible shoulders/hips/elbows/wrists, plausible front geometry and median stability checks. Calibration outputs the existing `DigitalTwinProfile` v1 shape only. The profile stores dimensionless ratios, not body dimensions.
 
-## Future Milestone 4 requirements
+## Persistence and authorization
 
-- **Calibration component:** Developer 1 must document a stable callback contract based on `DigitalTwinProfile`; do not invent `PatientCalibration` props before that exists. After review, platform should mount it from the patient calibration section on the therapist patient profile and/or patient exercise setup.
-- **Calibration persistence:** use existing `digital_twins(patient_id, proportions, schema_version, calibrated_at)`. Save only a validated shared `DigitalTwinProfile` for the signed-in patient; preserve patient ownership RLS. Therapist reads must be limited to assigned patients. Decide whether a recalibration replaces the current row and how audit history is retained before adding schema.
-- **Digital twin loading:** `getPatientPrescriptionContext` now exposes `DigitalTwinProfile | null` after checking schema version, finite positive ratios, integer sample count and timestamp. It does not render a viewer. Pass this typed value only once Developer 1 documents the viewer prop and rendering readiness callbacks.
-- **Reference motion:** an accepted `ReferenceMotion` is already saved against the authored exercise and prescription and is loaded/validated for patient playback. No raw frames go into the session row. Confirm new M4 contracts retain the persisted `contractVersion` and exercise/side match.
-- **Target overlay:** the platform owns validated prescription constraints and reference/twin context. Mount an engine-exported overlay inside the documented live session layout only after Developer 1 defines its props/callbacks. Do not compute a competing overlay in platform code.
-- **Reference comparison:** no current component performs it. Any future comparison must be explicitly described by Developer 1, keep reference playback separate from measured results, and persist only fields added through reviewed shared contracts/migrations.
+- Existing `digital_twins(patient_id, proportions, schema_version, calibrated_at)` table is reused; no new migration is required. Its primary key allows one current profile per patient. Recalibration replaces the prior profile; the schema has no calibration audit history.
+- `savePatientCalibration` derives the patient row from the signed-in profile, validates the complete `DigitalTwinProfile`, verifies `patientId` matches that row and enforces the minimum sample count. The authenticated upsert remains subject to patient insert/update RLS. The app does not use service credentials.
+- Read path parses only the current contract version and finite bounded ratios. A patient sees their own profile. An assigned therapist can read it through the existing patient assignment policy. Unrelated users receive no row.
+- Client-generated measurements remain client-reported, just like the existing `SessionSummary`; the server validates shape, range, sample count, account and ownership but cannot independently prove a camera-derived proportion without uploading pose data. No raw frame/video is uploaded.
 
-## Remaining integration tests
+## Retargeting and overlays
 
-1. Validate calibration output against the shared type; malformed, wrong-patient and stale schema profiles must be rejected.
-2. Verify authenticated patient save/read and assigned-therapist read; verify all other patient/therapist reads and writes are denied by RLS.
-3. Confirm camera/model errors leave no partial calibration or reference rows; retry does not duplicate persisted rows.
-4. At 375/768/1024/1440 px, test focus order, canvas resize, loading/error states and reduced motion with the actual M4 exports.
-5. Verify the live session still emits exactly one `SessionSummary`, camera tracks stop, retries remain idempotent, and M4 components add no raw-video network requests.
+- `twinDimensions` converts the four existing ratios to torso-relative shoulder width and segment lengths. The torso is a normalized rendering unit; it is not scaled to real physical height.
+- `retargetReferenceFrame` uses the existing front-view abduction observation, confidence threshold, anatomical side, elbow articulation and source frame timestamps. The Three.js preview plays source timing and caps observed elevation at the current prescription's target maximum, hard prescribed maximum and any tighter enabled movement limit.
+- During live assessment, high-confidence frames select the nearest reference pose from the matching raising/target/lowering phase. Without a valid reference, a prescribed midpoint target is shown. Without a matching calibration, the existing live assessment continues and the target overlay is omitted. Tracking loss also removes the target outline.
+- Solid overlay strokes indicate tracked pose; dotted rust strokes indicate phase-matched retargeted or prescribed target pose. This is projected visual guidance, not calibrated AR. There is no DTW, numerical deviation score, automated prescription change, or persisted comparison measurement; those fields do not exist in the shared session contract.
+- The 3D preview has front, quarter and side viewing angles. It is a procedural kinematic visualisation with articulated shoulders/elbows, not a photorealistic reconstruction or clinically accurate anatomy.
 
-## Merge procedure
+## Remaining dependencies and acceptance
 
-1. Developer 1 pushes and documents the reviewed M4 contracts/components on `feature/movement-engine`; Developer 2 fetches and inspects the diff, tests and README.
-2. Confirm shared contract changes are coordinated and persisted schema compatibility is explicit. Do not merge undocumented or partially tested exports.
-3. Merge the reviewed D1 branch into `feature/platform` with an ordinary merge, resolve only platform integration conflicts, and run the full checks and authenticated workflow tests.
-4. Both developers review the integrated branch. Only the repository owner should later merge the approved feature branches into `main`; deploy after that explicit release decision.
+1. Real Supabase password sign-in with all four fictional users and real-JWT digital-twin checks passed: owner upsert/read and assigned therapist read succeeded; unrelated patient and therapist reads and patient insert/update were denied. The one synthetic profile row was deleted and the table returned to its original empty state. This verified database access directly through Supabase clients, not through the new browser calibration UI.
+2. Pure calibration/retarget tests passed for reliable multi-frame estimation, invalid confidence, unstable samples, profile-based dimensions, segment lengths, side preservation, phase matching and prescription clamping. Live calibration save failure/retry and camera permission/cleanup still require browser interaction.
+3. Exercise the 3D viewer in WebGL-capable Chrome and test the clear unsupported-WebGL fallback, context-loss message, resize and disposal.
+4. At 375/768/1024/1440 px, check focus order, touch target sizing, canvas/model resize, labels and no horizontal overflow. No automated axe dependency is currently installed.
+5. Physical webcam acceptance remains necessary for actual body positioning, anatomical side display, camera release, tracking continuity and a real therapist→patient→therapist reference/session workflow. Synthetic tests are not physical acceptance.
+
+## Merge and release procedure
+
+1. Keep this work on `feature/final-integration`; do not modify or push to `feature/movement-engine` or `feature/platform`.
+2. Run `npm ci`, typecheck, lint, the full test suite, production build and `git diff --check`. Review the added dependency and additive prop types alongside both feature branches.
+3. Verify the hosted Supabase migration history and RLS tests. No schema migration was added in this integration; M4 RLS checks used genuine fictional-user JWTs and left no fixture rows.
+4. Have both developers review the new shared contract additions and integration behavior. Open an ordinary, non-force pull request from the final integration branch after review; do not merge to `main` or deploy until the owner explicitly approves.
+5. Before release, restore Vercel authentication, verify environment variables, and complete the physical webcam checklist on a protected HTTPS preview.

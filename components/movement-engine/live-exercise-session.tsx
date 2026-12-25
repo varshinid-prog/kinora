@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveExerciseSessionProps, MovementIntegrationError, SessionSummary } from "@/types/contracts";
 import { AbductionSession, type AssessmentSnapshot, validateAbductionPrescription } from "@/lib/biomechanics/abduction-session";
 import { createBrowserTracker } from "@/lib/pose/browser-tracker";
 import { INITIAL_SNAPSHOT, type LiveTracker } from "@/lib/pose/live-tracker";
 import { renderSkeleton } from "@/lib/pose/skeleton";
+import { makeTargetPose, retargetReferenceFrame, selectReferenceTarget, type ReferenceTarget } from "@/lib/twin/retarget";
+import { validateReferenceMotion } from "@/lib/motion/reference";
 import cameraStyles from "@/components/pose/live-pose-tracker.module.css";
 import styles from "./session.module.css";
 
 const degrees = (value: number | undefined) => value === undefined ? "—" : `${Math.round(value)}°`;
 const phaseLabel = { rest: "Rest", raising: "Raising", target: "Target", lowering: "Lowering" } as const;
 
-export function LiveExerciseSession({ prescription, onFeedback, onError, onSessionComplete }: LiveExerciseSessionProps) {
+export function LiveExerciseSession({ prescription, referenceMotion, twinProfile, onFeedback, onError, onSessionComplete }: LiveExerciseSessionProps) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<LiveTracker | null>(null);
@@ -28,6 +30,15 @@ export function LiveExerciseSession({ prescription, onFeedback, onError, onSessi
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<MovementIntegrationError | null>(null);
+  const referenceTargets = useMemo<ReferenceTarget[]>(() => {
+    if (!twinProfile || twinProfile.patientId !== prescription.patientId || !referenceMotion) return [];
+    const validated = validateReferenceMotion(referenceMotion);
+    if (!validated.ok || validated.motion.exerciseType !== prescription.exerciseType || validated.motion.affectedSide !== prescription.affectedSide) return [];
+    return validated.motion.frames.flatMap((frame) => {
+      const pose = retargetReferenceFrame(frame, twinProfile, prescription.affectedSide, prescription.constraints);
+      return pose ? [{ frame, pose }] : [];
+    });
+  }, [twinProfile, prescription, referenceMotion]);
   const invalid = validateAbductionPrescription(prescription);
   const c = prescription.constraints;
   const goal = c.repetitions * c.sets;
@@ -121,12 +132,26 @@ export function LiveExerciseSession({ prescription, onFeedback, onError, onSessi
     tracker.current ??= createBrowserTracker(video.current, {
       onSnapshot: setCamera,
       onFrame(frame, width, height) {
-        if (canvas.current) renderSkeleton(canvas.current, frame, width, height);
         const engine = session.current;
-        if (!engine || paused.current || finished.current) return;
+        if (!engine || paused.current || finished.current) {
+          if (canvas.current) renderSkeleton(canvas.current, frame, width, height);
+          return;
+        }
         const next = frame
           ? engine.ingest({ ...frame, timestampMs: elapsed() }, width, height)
           : engine.pause(elapsed(), "Assessment paused. Camera tracking was interrupted.", false);
+        if (canvas.current) {
+          let target;
+          if (frame && twinProfile?.patientId === prescription.patientId && next.metrics.tracking.status === "ready") {
+            const liveAngle = next.metrics.primaryAngleDegrees ?? 0;
+            target = referenceTargets.length
+              ? selectReferenceTarget(referenceTargets, next.metrics.phase, liveAngle)?.pose
+              : makeTargetPose(twinProfile, prescription.affectedSide,
+                (prescription.constraints.targetMinDegrees + prescription.constraints.targetMaxDegrees) / 2,
+                prescription.constraints, elapsed());
+          }
+          renderSkeleton(canvas.current, frame, width, height, target);
+        }
         publish(next, !frame);
         if (next.dosageComplete) end(false);
       },
@@ -180,6 +205,9 @@ export function LiveExerciseSession({ prescription, onFeedback, onError, onSessi
             <canvas ref={canvas} className={cameraStyles.overlay} aria-hidden="true" />
             {!cameraVisible && <div className={cameraStyles.placeholder}><strong>{summary ? "Session ended" : camera.stage === "requesting-camera" ? "Waiting for camera access" : "Camera off"}</strong><span>{started ? "Camera frames are not being captured." : "Start the session to enable the camera."}</span></div>}
           </div>
+          {twinProfile?.patientId === prescription.patientId
+            ? <p className={cameraStyles.privacy}>Solid outline: tracked pose. Dotted outline: {referenceTargets.length ? "reference retargeted for this movement phase" : "prescribed target pose"}. The target is limited by your clinician&apos;s plan and pauses when tracking is unclear.</p>
+            : <p className={cameraStyles.privacy}>Personalised target overlay is unavailable until a valid calibration is saved. The live movement assessment remains available.</p>}
           <p className={cameraStyles.privacy}>Camera frames stay on this device. No video is uploaded or recorded.</p>
         </div>
         <div className={cameraStyles.readings}>

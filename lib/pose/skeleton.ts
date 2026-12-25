@@ -1,5 +1,6 @@
 import type { PoseFrame } from "@/types/contracts";
 import { indexLandmarks, landmarkConfidence } from "./landmarks";
+import { targetArmPixels, type RetargetedPose } from "@/lib/twin/retarget";
 
 const CONNECTIONS = [
   ["left_shoulder", "right_shoulder"], ["left_shoulder", "left_elbow"],
@@ -16,7 +17,7 @@ const DRAW_CONFIDENCE = 0.65;
 
 /** Draw directly into a video-sized canvas. The UI mirrors video and canvas together. */
 export function renderSkeleton(
-  canvas: HTMLCanvasElement, frame: PoseFrame | null, width: number, height: number,
+  canvas: HTMLCanvasElement, frame: PoseFrame | null, width: number, height: number, target?: RetargetedPose,
 ): void {
   if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
     canvas.width = width;
@@ -53,5 +54,21 @@ export function renderSkeleton(
     context.strokeStyle = "#176c61";
     context.lineWidth = 2 * scale;
     context.stroke();
+  }
+  if (target && target.confidence >= DRAW_CONFIDENCE) {
+    context.save();
+    context.setLineDash([8 * scale, 6 * scale]);
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (const arm of targetArmPixels(frame, width, height, target)) {
+      context.strokeStyle = "#b45b31";
+      context.lineWidth = 4 * scale;
+      context.beginPath(); context.moveTo(...arm.shoulder); context.lineTo(...arm.elbow); context.lineTo(...arm.wrist); context.stroke();
+      for (const [x, y] of [arm.shoulder, arm.elbow, arm.wrist]) {
+        context.beginPath(); context.arc(x, y, 5 * scale, 0, Math.PI * 2); context.fillStyle = "#fffefa"; context.fill();
+        context.strokeStyle = "#b45b31"; context.lineWidth = 2 * scale; context.stroke();
+      }
+    }
+    context.restore();
   }
 }
