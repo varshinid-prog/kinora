@@ -13,7 +13,11 @@ export function PrescriptionStatusControl({ action, patientId, prescription }: {
   const options = prescription.status === "active" ? ["paused", "completed", "cancelled"]
     : prescription.status === "paused" ? ["active", "completed", "cancelled"] : [];
   if (!options.length) return <p className="muted-copy">This prescription is {prescription.status}. Create a new assignment to change its instructions.</p>;
-  return <form action={formAction} className="prescription-status-form">
+  function confirmFinalStatus(event: React.FormEvent<HTMLFormElement>) {
+    const nextStatus = new FormData(event.currentTarget).get("status");
+    if ((nextStatus === "completed" || nextStatus === "cancelled") && !window.confirm(`Confirm ${nextStatus} for this prescription? Its historical sessions will remain unchanged.`)) event.preventDefault();
+  }
+  return <form action={formAction} className="prescription-status-form" onSubmit={confirmFinalStatus}>
     <input type="hidden" name="patientId" value={patientId}/>
     <input type="hidden" name="prescriptionId" value={prescription.id}/>
     <label className="workflow-field" htmlFor={`status-${prescription.id}`}>Prescription status

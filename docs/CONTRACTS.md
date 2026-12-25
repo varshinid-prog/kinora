@@ -2,6 +2,8 @@
 
 Source of truth is `types/contracts.ts`. Runtime validation starts with Zod schemas there. No `any`; use explicit optionality and discriminated statuses. Contract changes must be coordinated, reviewed by both workstreams, versioned when persisted shape/semantics change, and reflected in fixtures/docs.
 
+The final public-site work does not change persisted or shared movement contracts. Search results are presentation-only summaries selected through the existing authenticated Supabase client and RLS; theme, consent and UTM preferences remain browser-local.
+
 ## Units and conventions
 - `timestampMs`: monotonic milliseconds relative to the session for frames/events; ISO-8601 UTC strings for persisted lifecycle timestamps.
 - `Landmark.x/y`: normalised image coordinates [0,1], origin top-left; `z` only when supplied by estimator. Image-space and estimated world-space arrays are distinct. World space is not clinical ground truth.

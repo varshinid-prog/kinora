@@ -1,8 +1,10 @@
 # Kinora project progress
 
-**Phase:** Developer 2 milestone 3 — platform integration with the movement engine, on `feature/platform`.
+**Phase:** Final integration acceptance and public platform completion — `feature/final-integration`.
 
-## Completed
+The sections immediately below record earlier foundation milestones. The 2026-12-26 follow-up near the end is the current implementation and acceptance status.
+
+## Historical foundation milestones
 - Renamed product identity and npm package to Kinora; neutral product description is centralized in `lib/brand.ts` and `NEXT_PUBLIC_PRODUCT_DESCRIPTION`.
 - Added Kinora favicon, Open Graph/Twitter metadata and preview asset. Preserved provisional warm-neutral/teal system; did not select a tagline.
 - Added `@supabase/ssr` browser/server initialization boundaries and public configuration checks. Local `.env.local` contains the Kinora URL/publishable key and is ignored by Git.
@@ -15,7 +17,7 @@
 - Configured Git remote `origin` to `https://github.com/varshinid-prog/kinora.git`; remote was confirmed empty before initial push.
 - Committed the complete foundation on `main` as `a0e2173` (`Initialize Kinora shared foundation`).
 
-## Hosting and branches
+## Historical hosting and branches snapshot
 - Latest foundation handoff commit is pushed to `main` on `https://github.com/varshinid-prog/kinora`.
 - Vercel project `kinora` is created and locally linked. Production deployment is ready and publicly reachable at `https://kinora-eight-gamma.vercel.app`; anonymous HTTP returned 200 and the Kinora page and metadata were confirmed. Preview deployments remain protected by Vercel Authentication.
 - Public runtime variables are configured in Development, Preview, and Production. `NEXT_PUBLIC_SITE_URL` points at the production alias.
@@ -23,13 +25,13 @@
 - Feature branches `feature/movement-engine` and `feature/platform` are pushed from the latest foundation handoff commit. Developer 2 is now working on `feature/platform`.
 - Four synthetic Supabase Auth users are provisioned and linked to role profiles/patient records. SQL-level RLS isolation checks passed under simulated authenticated claims; browser sign-in remains unverified because temporary passwords were not shared.
 
-## Known limitations
+## Historical limitations at foundation start
 - Supabase migration was applied through authenticated MCP because Supabase CLI could not create `~/.supabase` in this sandbox. Remote schema/migration catalog is verified; cross-user RLS behavior needs safe fictional accounts.
 - Supabase Auth Site URL and redirect allowlist still need the deployment origin and local origin; configure only after deciding account provisioning and email delivery.
 - The foundation page remains intentionally minimal. No movement feature, patient portal or therapist portal is claimed as implemented.
 - Local folder remains `/Users/varshinid/Downloads/rehabtwin` to preserve the active Codex workspace; an optional rename to `kinora` can be done later.
 
-## Verification
+## Historical foundation verification
 - Node 24.18.0; npm 11.16.0; Git 2.52.0.
 - Platform milestone verification: `npm run typecheck`, `npm run lint`, `npm test` (10 passed across 4 files), and `npm run build` passed. Production-start smoke check confirmed `/login` responds 200 and unauthenticated `/therapist` and `/patient` return 307 to `/login`.
 - Browser inspection confirmed the branded, labelled mobile sign-in form and no public registration/role picker. No signed-in user path could be exercised because the Supabase project has no Auth users.
@@ -115,3 +117,18 @@
 - Re-inspected live Supabase schema and migrations. `digital_twins` has RLS enabled, expected columns, and the existing patient insert/update plus assigned-therapist read policies. All public app tables returned by schema inspection have RLS enabled. Real Supabase Auth sign-in used all four fictional Keychain-backed accounts; real JWT checks allowed the owner profile write/read and assigned therapist read, while denying unrelated patient/therapist reads and unrelated patient insert/update. The one synthetic profile was deleted; no saved digital-twin row remains. No administrative secret or demo password was printed or written to the repo.
 - Supabase security advisor still reports leaked-password protection disabled; this project remains on Free, and the setting is documented as unavailable on that plan. No upgrade was attempted. Prior real-JWT platform checks covered prescription/reference/session/repetition cross-user denial and session retry idempotency; this turn did not rerun those flows.
 - Pending: authenticated browser interaction with the new calibration/3D UI, WebGL fallback/context-loss/resize review, physical webcam calibration and reference capture, therapist assignment, patient movement and therapist review, camera permission/lifecycle, and physical interrupted-save/retry acceptance. Direct Supabase JWT checks and pure synthetic tests do not replace these checks. No clinical validation, production release, merge to `main`, or deployment is claimed.
+## 2026-12-26 — Final product completion follow-up
+
+- Replaced the stale foundation landing page with an accurate Kinora public site, accessible navigation, FAQ, prototype privacy and terms drafts, public/private-aware search, custom 404, sitemap and crawler exclusions.
+- Added local IBM Plex Sans and Newsreader variable fonts, system/light/dark preference persistence with pre-paint theme initialization, accessible cookie choices, public-only optional Vercel Analytics gating, consent-gated allowlisted UTM session attribution, reading progress and back-to-top controls.
+- Added route-scoped noindex metadata for login, search, therapist, patient and development screens. Added a tested CSP and security headers for Next.js, Supabase, MediaPipe/WebAssembly, WebGL and self-origin camera access.
+- Added the sign-in password visibility control and theme control to both public and signed-in navigation. Search uses authenticated SSR Supabase queries; RLS remains the private data boundary.
+- Added five site preference/search tests. Final local checks on 2026-12-26: clean install completed with zero reported vulnerabilities; lint, typecheck, all 95 tests across 15 files, production build and `git diff --check` passed. Route smoke checks and the unauthenticated browser inspection are recorded in `docs/TESTING.md`.
+- Live Supabase inspection confirmed the existing Free project is healthy, all nine public tables have RLS enabled, four expected fictional role profiles and two therapist/patient links are present, and no workflow records currently exist. The leaked-password protection advisor warning remains because this setting requires Pro; no paid upgrade was attempted.
+- The current local build's public pages, FAQ, public search, theme, sign-in visibility control and ~350px mobile menu were inspected in a browser. Authenticated search on this exact build remains unverified because secure retrieval of the existing demo password from macOS Keychain stopped at the OS authorization UI; no password was revealed or reset. Earlier real-auth and cross-user JWT checks remain documented as prior acceptance evidence, not as a rerun of this follow-up.
+- Confirmed the previously reported Vercel URL returned HTTPS 200 and its HTTP URL redirected with 308 to HTTPS on 2026-12-26. This verifies public transport behavior only. Vercel account/environment configuration could not be inspected because the Vercel CLI is unavailable; production was not deployed.
+- No database migration was necessary. No production merge/deployment was performed. Physical webcam acceptance remains pending and must use fictional accounts and comfortable movement ranges.
+
+## Current branch snapshot
+
+The integration commit `76edab2ed5470597f6e09235c8b5435ba1340815` was the starting point for this follow-up; final changes are being committed and pushed on `feature/final-integration` only. `feature/platform`, `feature/movement-engine`, and `main` remain untouched. Preserve the untracked root `DEPLOYMENT.md`, `PROMPT_DEV1.md`, and `PROMPT_DEV2.md` files. Authenticated search on the current build, wider browser viewport coverage, and the physical webcam acceptance checklist remain pending; no clinical validation, production deployment or merge to `main` is claimed.

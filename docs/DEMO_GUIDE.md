@@ -2,6 +2,25 @@
 
 Use the `*.invalid` fictional accounts in `docs/DEMO_ACCOUNT_SETUP.md` and synthetic movement only. Run the local app on `http://localhost:3000`; use an HTTPS preview only after it has been reviewed. Camera access outside localhost requires HTTPS. Do not enter real patient information.
 
+## Local startup
+
+```sh
+cd /Users/varshinid/Downloads/rehabtwin
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`, then `http://localhost:3000/login`. The public site, FAQ, privacy draft and terms draft are available at `/`, `/faq`, `/privacy` and `/terms`. Use `/search` for public information and signed-in role-authorised results. Do not use the deployment URL for this branch; no production deployment was made.
+
+## Fictional account emails
+
+- Therapist: `therapist.demo@kinora.invalid`
+- Patient: `patient.demo@kinora.invalid`
+- Unrelated patient for isolation checks: `patient.other@kinora.invalid`
+- Unrelated therapist for isolation checks: `therapist.other@kinora.invalid`
+
+Passwords remain only in macOS Keychain. In Keychain Access, search for the exact email service and open the item whose account is `Kinora Demo Credentials`; use Show password only on your device. Never paste passwords into chat, repository files or shared terminal output.
+
 ## Walkthrough
 
 1. Sign in as `therapist.demo@kinora.invalid` and open **Patients → Demo Patient**.
@@ -12,6 +31,10 @@ Use the `*.invalid` fictional accounts in `docs/DEMO_ACCOUNT_SETUP.md` and synth
 6. On completion, the app submits session and repetition observations. Return to the therapist account and review per-repetition observed angles, target and limit flags, tracking quality, compensation events and feedback. Open **Progress observations** for trends grouped by prescription.
 7. Sign in as the patient, submit a concern with optional session association, then return to the therapist and review/respond on **Patient concerns**. The patient can see the response.
 
+8. From either workspace, use Search to find only content available to that role. Search sends the text in a server action request body, not in the URL; the authenticated Supabase session and RLS decide private results.
+9. Toggle System/Light/Dark from the header. Open Cookie choices in the footer, reject optional analytics, reload and confirm the choice persists; accepting optional analytics does not enable the provider unless `NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS=true` is configured.
+10. Print a therapist report using the browser print command. Legal section links can be copied with the section’s **Copy section link** button.
+
 ## Troubleshooting
 
 - **Login fails:** check the email spelling and retrieve the current password from macOS Keychain as described in `docs/DEMO_ACCOUNT_SETUP.md`. Confirm the account role/profile is provisioned; never send the password in chat.
@@ -21,6 +44,8 @@ Use the `*.invalid` fictional accounts in `docs/DEMO_ACCOUNT_SETUP.md` and synth
 - **Reference capture is interrupted:** stop, correct camera placement and record again. An incomplete attempt is not assigned.
 - **Calibration is rejected:** face the camera squarely, keep both arms relaxed and fully visible, improve lighting, and hold still. The profile requires repeated high-confidence samples; a failed save can be retried without recapturing while the tab remains open.
 - **3D preview is unavailable:** use the projected 2D reference and existing live movement assessment. WebGL failure does not block a live session.
+- **Search result unavailable:** retry with 2–80 characters. Private results come from the current signed-in role; an unavailable account service does not expose other users’ data.
+- **Theme or cookie choice did not persist:** check browser storage settings. Essential sign-in remains separate from optional analytics consent.
 
 ## Prototype boundaries
 

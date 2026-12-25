@@ -45,3 +45,5 @@ Calibration uses the existing `digital_twins` table; no schema migration was nee
 ## Concern response migration
 
 `20261224192415_platform_concern_responses` adds nullable `therapist_response text` constrained to 2,000 characters and `reviewed_at timestamptz`. Patient concern creation still validates linked patient/session ownership. The app updates concern status/response only through an authenticated therapist account; existing concern RLS decides row access. No policy was disabled or widened. A reviewed concern is not a prescription change or emergency response.
+
+The final `/search` route uses the ordinary SSR publishable-key client and the signed-in user’s cookies to search exercise titles, prescription instructions and concerns; therapists can also search assigned patient labels. Each query remains subject to existing RLS; there is no admin client. Public search matches a fixed list of public pages. No database schema or policy change was needed.

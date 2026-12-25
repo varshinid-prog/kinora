@@ -44,5 +44,14 @@ The client camera estimator and biomechanics stay in `lib/pose` and `lib/biomech
 1. Keep this work on `feature/final-integration`; do not modify or push to `feature/movement-engine` or `feature/platform`.
 2. Run `npm ci`, typecheck, lint, the full test suite, production build and `git diff --check`. Review the added dependency and additive prop types alongside both feature branches.
 3. Verify the hosted Supabase migration history and RLS tests. No schema migration was added in this integration; M4 RLS checks used genuine fictional-user JWTs and left no fixture rows.
-4. Have both developers review the new shared contract additions and integration behavior. Open an ordinary, non-force pull request from the final integration branch after review; do not merge to `main` or deploy until the owner explicitly approves.
+4. Have both developers review integration behavior and its use of existing shared contracts. Open an ordinary, non-force pull request from the final integration branch after review; do not merge to `main` or deploy until the owner explicitly approves.
 5. Before release, restore Vercel authentication, verify environment variables, and complete the physical webcam checklist on a protected HTTPS preview.
+
+## Public platform completion (2026-12-26)
+
+- Added `/`, `/faq`, `/privacy`, `/terms`, `/search`, a custom 404, generated `robots.txt` and generated `sitemap.xml`. Only public informational routes are listed; auth, private workspaces, development and search are noindex/disallowed.
+- Added system/light/dark theme persistence, accessible optional-cookie choices, public-only Vercel Analytics gating, public-consent-only UTM capture, responsive mobile navigation, skip link, reading progress and back-to-top.
+- Search is role-aware through signed-in Supabase queries and existing RLS; patient results remain patient-scoped and therapist search remains assigned-patient-scoped. No shared data contract or migration changed.
+- `next.config.ts` now emits CSP and security headers compatible with this app’s Supabase and MediaPipe hosts. Production HTTPS was observed at the previously reported Vercel URL: HTTPS 200 and HTTP 308 to HTTPS. Vercel project settings and environment variables were not re-read because this environment has no Vercel CLI/account connection.
+- The new local UI and public routes still need real-browser viewport/keyboard and authenticated browser acceptance. No physical webcam acceptance is implied by the automated suite.
+- Native browser confirmation protects therapist actions that complete or cancel a prescription; historical sessions remain unchanged. There is no public contact form or floating contact action because no verified support destination exists.
