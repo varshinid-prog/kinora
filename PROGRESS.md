@@ -131,7 +131,7 @@ The sections immediately below record earlier foundation milestones. The 2026-12
 
 ## Current branch snapshot
 
-The public platform implementation is committed as `9429c8a5b44ce92d9b2d702a4d4d9a885d98da90` and pushed to `origin/feature/final-integration`. The MediaPipe CSP follow-up based on integration commit `6428d3984e210222bd2c0bbc3b49cdb68b583503` is local and pending its own commit/push on the same branch. `feature/platform`, `feature/movement-engine`, and `main` remain untouched. Preserve the untracked root `DEPLOYMENT.md`, `PROMPT_DEV1.md`, and `PROMPT_DEV2.md` files. Full physical webcam acceptance remains pending; no clinical validation, production deployment or merge to `main` is claimed.
+The MediaPipe CSP fix is committed as `5319e14a068658cb37a8508ae3fbbb547fe00696` and pushed to `origin/feature/final-integration` with a non-force fast-forward. This progress note is a documentation-only follow-up on the same branch. `feature/platform`, `feature/movement-engine`, and `main` remain untouched. Preserve the untracked root `DEPLOYMENT.md`, `PROMPT_DEV1.md`, and `PROMPT_DEV2.md` files. Full physical webcam acceptance remains pending; no clinical validation, production deployment or merge to `main` is claimed.
 
 ## 2026-12-26 — MediaPipe CSP regression follow-up
 
