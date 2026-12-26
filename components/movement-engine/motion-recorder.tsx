@@ -137,7 +137,7 @@ function RecorderInstance({ exerciseType, affectedSide, onRecordingComplete, onE
     {error && <p role="alert">{error.message}</p>}
   </section>;
 
-  const status = error ? "Camera unavailable" : camera.stage === "requesting-camera" ? "Waiting for permission"
+  const status = error ? error.code === "model_load_failed" ? "Pose model unavailable" : "Camera unavailable" : camera.stage === "requesting-camera" ? "Waiting for permission"
     : camera.stage === "loading-model" ? "Loading pose model" : capture?.stage === "armed" ? "Ready to capture"
     : capture?.stage === "capturing" ? "Capturing reference" : capture ? "Waiting for starting position"
     : camera.stage === "running" ? "Camera ready" : "Camera off";
@@ -151,7 +151,7 @@ function RecorderInstance({ exerciseType, affectedSide, onRecordingComplete, onE
       <div className={cameraStyles.cameraColumn}>
         <div className={cameraStyles.cameraHeading}><h2>Camera preview</h2><span className={cameraStyles.mirrorLabel}>Mirrored</span></div>
         <div className={cameraStyles.controls}>
-          <button type="button" className={cameraStyles.primary} disabled={active} onClick={startCamera}>{active ? "Camera active" : error ? "Retry camera" : "Start camera"}</button>
+          <button type="button" className={cameraStyles.primary} disabled={active} onClick={startCamera}>{active ? "Camera active" : error?.code === "model_load_failed" ? "Retry pose model" : error ? "Retry camera" : "Start camera"}</button>
           <button type="button" className={cameraStyles.secondary} disabled={camera.stage !== "running" || !!capture} onClick={startCapture}>Capture repetition</button>
           {capture && <button type="button" className={cameraStyles.secondary} onClick={cancelCapture}>Cancel capture</button>}
           <button type="button" className={cameraStyles.secondary} disabled={!active} onClick={stopCamera}>Stop camera</button>

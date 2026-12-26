@@ -174,7 +174,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
     tracker.current?.stop();
   }
 
-  const status = summary ? "Session ended" : error ? "Camera / assessment unavailable"
+  const status = summary ? "Session ended" : error ? error.code === "model_load_failed" ? "Pose model unavailable" : "Camera / assessment unavailable"
     : invalid ? "Prescription unavailable" : camera.stage === "requesting-camera" ? "Waiting for camera permission"
       : camera.stage === "loading-model" ? "Loading pose model"
         : camera.stage === "running" ? ready ? "Assessment ready" : "Assessment paused"
@@ -195,7 +195,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
         <div className={cameraStyles.cameraColumn}>
           <div className={cameraStyles.cameraHeading}><h2>Camera preview</h2><span className={cameraStyles.mirrorLabel}>Mirrored</span></div>
           <div className={cameraStyles.controls}>
-            <button type="button" className={cameraStyles.primary} onClick={start} disabled={active || !!summary || !!invalid}>{summary ? "Session ended" : active ? "Session active" : error ? "Retry camera" : started ? "Resume session" : "Start session"}</button>
+            <button type="button" className={cameraStyles.primary} onClick={start} disabled={active || !!summary || !!invalid}>{summary ? "Session ended" : active ? "Session active" : error?.code === "model_load_failed" ? "Retry pose model" : error ? "Retry camera" : started ? "Resume session" : "Start session"}</button>
             <button type="button" className={cameraStyles.secondary} onClick={pause} disabled={!active || !!summary}>Pause</button>
             <button type="button" className={cameraStyles.secondary} onClick={() => end(true)} disabled={!started || !!summary}>End session</button>
             <button type="button" className={styles.discomfort} onClick={() => end(true, true)} disabled={!started || !!summary}>Report discomfort</button>

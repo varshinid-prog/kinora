@@ -112,8 +112,31 @@ describe("LiveTracker lifecycle", () => {
     vi.mocked(h.deps.loadEstimator).mockRejectedValueOnce(new Error("Offline"));
     await h.controller.start();
     expect(h.onError).toHaveBeenLastCalledWith(expect.objectContaining({ code: "model_load_failed" }));
+    expect(h.onSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({ stage: "error", error: expect.objectContaining({ code: "model_load_failed" }) }));
     expect(h.track.stop).toHaveBeenCalledTimes(1);
     expect(h.video.srcObject).toBeNull();
+  });
+
+  it("keeps model initialization failures distinct and permits a clean retry", async () => {
+    const h = harness();
+    const retryTrack = new FakeTrack();
+    const retryStream = { getVideoTracks: () => [retryTrack], getTracks: () => [retryTrack] } as unknown as MediaStream;
+    vi.mocked(h.deps.getCamera)
+      .mockImplementationOnce(async () => h.stream)
+      .mockImplementationOnce(async () => retryStream);
+    vi.mocked(h.deps.loadEstimator).mockRejectedValueOnce(new Error("WASM could not initialize"));
+    await h.controller.start();
+    expect(h.onError).toHaveBeenLastCalledWith(expect.objectContaining({ code: "model_load_failed" }));
+    expect(h.onError).not.toHaveBeenLastCalledWith(expect.objectContaining({ code: "camera_permission_denied" }));
+    expect(h.track.stop).toHaveBeenCalledTimes(1);
+    expect(h.video.srcObject).toBeNull();
+
+    await h.controller.start();
+    expect(h.onSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({ stage: "running" }));
+    expect(h.deps.getCamera).toHaveBeenCalledTimes(2);
+    h.controller.dispose();
+    expect(retryTrack.stop).toHaveBeenCalledTimes(1);
+    expect(h.estimator.close).toHaveBeenCalledTimes(1);
   });
 
   it("releases a camera permission response that arrives after stop", async () => {

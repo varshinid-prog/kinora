@@ -1,24 +1,11 @@
 import type { NextConfig } from "next";
+import { buildContentSecurityPolicy } from "./lib/security/content-security-policy";
 
 const development = process.env.NODE_ENV !== "production";
-const analyticsScript = process.env.NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS === "true" ? ["https://va.vercel-scripts.com"] : [];
-const scriptSources = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...analyticsScript, ...(development ? ["'unsafe-eval'"] : [])].join(" ");
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src ${scriptSources}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://jlvhwsnhyisbdengnlnj.supabase.co wss://jlvhwsnhyisbdengnlnj.supabase.co https://cdn.jsdelivr.net https://storage.googleapis.com",
-  "media-src 'self' blob:",
-  "worker-src 'self' blob:",
-  "child-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  ...(development ? [] : ["upgrade-insecure-requests"]),
-].join("; ");
+const contentSecurityPolicy = buildContentSecurityPolicy({
+  development,
+  analyticsEnabled: process.env.NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS === "true",
+});
 const commonHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

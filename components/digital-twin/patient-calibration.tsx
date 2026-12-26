@@ -82,7 +82,7 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
 
   const status = camera.stage === "requesting-camera" ? "Waiting for camera permission"
     : camera.stage === "loading-model" ? "Loading pose model"
-      : camera.stage === "error" ? "Calibration camera unavailable"
+      : camera.stage === "error" ? camera.error?.code === "model_load_failed" ? "Pose model unavailable" : "Calibration camera unavailable"
         : camera.stage === "running" ? "Collecting stable pose samples"
           : draft ? "Ready to save" : "Camera off";
 
@@ -100,7 +100,7 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
         {!visible && <div className={styles.placeholder}><strong>{camera.stage === "requesting-camera" ? "Waiting for camera access" : "Camera is off"}</strong><span>Start calibration to check framing and collect pose-only samples.</span></div>}
       </div>
       <div className={styles.actions}>
-        <button type="button" className="auth-submit" onClick={start} disabled={active || saving || !!draft}>{camera.stage === "error" ? "Retry camera" : "Start calibration"}</button>
+        <button type="button" className="auth-submit" onClick={start} disabled={active || saving || !!draft}>{camera.stage === "error" ? camera.error?.code === "model_load_failed" ? "Retry pose model" : "Retry camera" : "Start calibration"}</button>
         <button type="button" className="text-button" onClick={stop} disabled={!active}>Stop camera</button>
         {draft && <button type="button" className="auth-submit" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save calibration"}</button>}
         {draft && <button type="button" className="text-button" onClick={start} disabled={saving}>Retake</button>}
