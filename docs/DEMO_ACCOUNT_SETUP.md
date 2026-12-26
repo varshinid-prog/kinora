@@ -24,7 +24,7 @@ Create/confirm each Auth user in Supabase Dashboard → Authentication → Users
 - The four existing Auth users retain their IDs, expected trusted roles and isolated patient links. The primary profile names are Dr. Meera and Alex.
 - Supabase Auth accepted and confirmed `therapist@kinora.example` and `patient@kinora.example`; each email identity matches. The update used the Admin API and sent no email.
 - Supabase password sign-in succeeded for both updated primary accounts. No password was returned by the helper or stored in the repository.
-- The login form uses `username` and `current-password` autocomplete. Browser password-manager save/autofill has not yet been exercised in a live browser session; save each selected password on the first `/login` sign-in.
+- The login form uses `username` and `current-password` autocomplete. The user confirmed browser sign-in and password-manager save/autofill for both accounts in Chrome after setup; the local app also returned the patient workspace after authentication.
 - Authenticated JWT ownership checks have exercised both Demo and Other Demo roles. Keep all test rows fictional and remove temporary fixtures after tests.
 
 The Supabase project is on the Free plan. Leaked-password protection is currently unavailable on that plan; see `docs/DEPLOYMENT.md` and the Supabase [password security guide](https://supabase.com/docs/guides/auth/password-security).
