@@ -11,7 +11,7 @@ These four accounts are fictional and are provisioned in the existing Kinora Sup
 
 ## Choose primary demo credentials
 
-Run `node scripts/set-kinora-demo-credentials.mjs` from macOS Terminal. It accepts 16+ character passwords with terminal echo disabled, updates only the two primary fictional Auth users through the Supabase Auth Admin API, confirms both `.example` emails without sending mail, and verifies password sign-in. The trusted admin key is read silently from the existing Keychain item `Kinora Milestone 3 Auth Admin`; demo passwords are never stored by the command. Save each password in your browser password manager during local app sign-in for routine demonstrations. Never paste passwords into chat, docs, source control, or shared terminal output.
+Run `node scripts/set-kinora-demo-credentials.mjs` from macOS Terminal. It accepts passwords of at least six characters with terminal echo disabled, updates only the two primary fictional Auth users through the Supabase Auth Admin API, confirms both `.example` emails without sending mail, and verifies password sign-in. The trusted admin key is read silently from the existing Keychain item `Kinora Milestone 3 Auth Admin`; demo passwords are never stored by the command. Save each password in your browser password manager during local app sign-in for routine demonstrations. Never paste passwords into chat, docs, source control, or shared terminal output.
 
 The Kinora app has no public signup or role picker. Sign in at `/login`; the application reads the trusted role from the matching `profiles` row and redirects to the correct workspace. A user without a supported role profile is rejected.
 

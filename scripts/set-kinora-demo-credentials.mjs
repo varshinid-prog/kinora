@@ -117,10 +117,10 @@ async function main() {
     for (const account of accounts) {
       let password;
       while (true) {
-        password = await readHidden(`Choose a password for ${account.email} (16+ characters; input hidden): `);
-        if (Array.from(password).length < 16) {
+        password = await readHidden(`Choose a password for ${account.email} (6+ characters; input hidden): `);
+        if (Array.from(password).length < 6) {
           password = "";
-          process.stderr.write("Use at least 16 characters.\n");
+          process.stderr.write("Use at least 6 characters.\n");
           continue;
         }
         const confirmation = await readHidden("Enter it again to confirm: ");
