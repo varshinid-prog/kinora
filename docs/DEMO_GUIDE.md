@@ -1,6 +1,6 @@
 # Kinora demo guide
 
-Use the `*.invalid` fictional accounts in `docs/DEMO_ACCOUNT_SETUP.md` and synthetic movement only. Run the local app on `http://localhost:3000`; use an HTTPS preview only after it has been reviewed. Camera access outside localhost requires HTTPS. Do not enter real patient information.
+Use the fictional accounts below and synthetic movement only. Run the local app on `http://localhost:3000`; use an HTTPS preview only after it has been reviewed. Camera access outside localhost requires HTTPS. Do not enter real patient information.
 
 ## Local startup
 
@@ -12,21 +12,23 @@ npm run dev
 
 Open `http://localhost:3000`, then `http://localhost:3000/login`. The public site, FAQ, privacy draft and terms draft are available at `/`, `/faq`, `/privacy` and `/terms`. Use `/search` for public information and signed-in role-authorised results. Do not use the deployment URL for this branch; no production deployment was made.
 
-## Fictional account emails
+## Fictional account emails and passwords
 
-- Therapist: `therapist.demo@kinora.invalid`
-- Patient: `patient.demo@kinora.invalid`
+- Therapist: `therapist@kinora.example` (Dr. Meera)
+- Patient: `patient@kinora.example` (Alex)
 - Unrelated patient for isolation checks: `patient.other@kinora.invalid`
 - Unrelated therapist for isolation checks: `therapist.other@kinora.invalid`
 
-Passwords remain only in macOS Keychain. In Keychain Access, search for the exact email service and open the item whose account is `Kinora Demo Credentials`; use Show password only on your device. Never paste passwords into chat, repository files or shared terminal output.
+To choose or reset the primary demo passwords, run `node scripts/set-kinora-demo-credentials.mjs` from the repository in macOS Terminal. Enter two memorable, strong passwords of at least 16 characters at the hidden prompts. The local command updates only the two fictional primary accounts, confirms their emails without sending mail, and checks password sign-in. It reads the trusted admin key directly from the approved local Keychain item `Kinora Milestone 3 Auth Admin`; it never displays or writes the key or either password. Do not run the command in a shared terminal or capture its input. For routine demos, use the browser’s password manager to save/autofill the accounts. Never put passwords in chat, source files, docs or shared terminal output.
+
+At `/login`, use the exact email addresses above and sign in. The email field is labelled as a username and the password uses `current-password` autocomplete so browser password managers can recognize the form. The app has no public signup or role picker.
 
 ## Walkthrough
 
-1. Sign in as `therapist.demo@kinora.invalid` and open **Patients → Demo Patient**.
+1. Sign in as `therapist@kinora.example` and open **Patients → Alex**.
 2. Choose **Create assignment**. Configure the affected side, instructions, target range, prescribed maximum, repetitions/sets and optional quality rules.
 3. Record one complete reference repetition, review its pose-only playback and accept it. Save the assignment. The saved reference can be reviewed from the patient profile and patient exercise page.
-4. Sign out, then sign in as `patient.demo@kinora.invalid`. Review the instructions and prescribed targets. From the patient workspace, start guided calibration: face the camera, relax both arms, keep shoulders/hips/elbows/wrists visible, and hold steady until the minimum sample count completes. Save the relative profile. If no camera is available, continue without a personalised model.
+4. Sign out, then sign in as `patient@kinora.example`. Review the instructions and prescribed targets. From the patient workspace, start guided calibration: face the camera, relax both arms, keep shoulders/hips/elbows/wrists visible, and hold steady until the minimum sample count completes. Save the relative profile. If no camera is available, continue without a personalised model.
 5. On the assignment page, preview the proportional 3D model and play the pose-only therapist reference on the model. The preview keeps source timing, anatomical side and prescription cap. Start the exercise; keep the prescribed arm, shoulders and hips visible. The live view draws a dotted target outline selected from the matching movement phase and keeps hard limit monitoring active. Tracking loss removes the overlay and pauses assessment.
 6. On completion, the app submits session and repetition observations. Return to the therapist account and review per-repetition observed angles, target and limit flags, tracking quality, compensation events and feedback. Open **Progress observations** for trends grouped by prescription.
 7. Sign in as the patient, submit a concern with optional session association, then return to the therapist and review/respond on **Patient concerns**. The patient can see the response.
@@ -37,7 +39,7 @@ Passwords remain only in macOS Keychain. In Keychain Access, search for the exac
 
 ## Troubleshooting
 
-- **Login fails:** check the email spelling and retrieve the current password from macOS Keychain as described in `docs/DEMO_ACCOUNT_SETUP.md`. Confirm the account role/profile is provisioned; never send the password in chat.
+- **Login fails:** check the email spelling, confirm that the browser password manager has the current password, and verify the account role/profile is provisioned. An administrator can rerun the local credential command above; never send a password in chat.
 - **Camera permission denied:** allow the browser camera for localhost/HTTPS, then retry. If the browser does not offer permission or no camera exists, the live assessment cannot run.
 - **Tracking is limited/lost:** move back, face the camera, ensure the whole relevant arm and torso are visible, and improve lighting. Assessment pauses when required landmarks are not reliable.
 - **Network fails during save:** the result remains in memory and tab-scoped `sessionStorage` for retry. Keep the tab open, restore connectivity and select **Retry saving this session**. A page refresh in that tab may recover the draft. Closing the tab/browser or clearing site storage can lose an unsaved draft. Server persistence uses the stable session ID and exact-payload retry check to prevent duplicates.

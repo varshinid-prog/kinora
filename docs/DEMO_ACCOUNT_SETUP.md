@@ -4,14 +4,14 @@ These four accounts are fictional and are provisioned in the existing Kinora Sup
 
 | Role | Email | Expected profile |
 |---|---|---|
-| Therapist | `therapist.demo@kinora.invalid` | Demo Therapist; linked to Demo Patient |
-| Patient | `patient.demo@kinora.invalid` | Demo Patient; linked to Demo Therapist |
+| Therapist | `therapist@kinora.example` | Dr. Meera; linked to Alex |
+| Patient | `patient@kinora.example` | Alex; linked to Dr. Meera |
 | Therapist | `therapist.other@kinora.invalid` | Other Demo Therapist; linked to Other Demo Patient |
 | Patient | `patient.other@kinora.invalid` | Other Demo Patient; linked to Other Demo Therapist |
 
-## Retrieve credentials
+## Choose primary demo credentials
 
-Passwords are stored only in macOS Keychain. Open **Keychain Access**, search the exact email address, and open the generic password item whose account is `Kinora Demo Credentials`. Use **Show password** after macOS authorizes access. Never paste passwords into chat, source files, documentation or a shared terminal. If an item is missing or no longer works, ask the Kinora project administrator to reset that fictional Auth user and store its new password directly in Keychain.
+Run `node scripts/set-kinora-demo-credentials.mjs` from macOS Terminal. It accepts 16+ character passwords with terminal echo disabled, updates only the two primary fictional Auth users through the Supabase Auth Admin API, confirms both `.example` emails without sending mail, and verifies password sign-in. The trusted admin key is read silently from the existing Keychain item `Kinora Milestone 3 Auth Admin`; demo passwords are never stored by the command. Save each password in your browser password manager during local app sign-in for routine demonstrations. Never paste passwords into chat, docs, source control, or shared terminal output.
 
 The Kinora app has no public signup or role picker. Sign in at `/login`; the application reads the trusted role from the matching `profiles` row and redirects to the correct workspace. A user without a supported role profile is rejected.
 
@@ -21,9 +21,9 @@ Create/confirm each Auth user in Supabase Dashboard → Authentication → Users
 
 ## Verified status
 
-- All four existing Auth users have confirmed emails, expected trusted roles and expected isolated patient links.
-- Current Keychain passwords were verified with Supabase password sign-in; no reset was needed.
-- Genuine local browser sign-in was verified this sprint for Demo Therapist and Demo Patient. The synthetic concern submission, therapist response and patient-visible response were also verified in the app.
+- The four existing Auth users retain their IDs, expected trusted roles and isolated patient links. The primary profile names are Dr. Meera and Alex.
+- The primary `.example` email addresses are verified after the local credential command successfully updates Auth. Passwords are checked with Supabase password sign-in; no email is sent.
+- Browser sign-in and password-manager save/autofill should be checked in the local app after setup. The login fields use `username` and `current-password` autocomplete.
 - Authenticated JWT ownership checks have exercised both Demo and Other Demo roles. Keep all test rows fictional and remove temporary fixtures after tests.
 
 The Supabase project is on the Free plan. Leaked-password protection is currently unavailable on that plan; see `docs/DEPLOYMENT.md` and the Supabase [password security guide](https://supabase.com/docs/guides/auth/password-security).
