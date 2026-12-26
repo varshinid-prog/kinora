@@ -10,11 +10,12 @@ import { makeTargetPose, retargetReferenceFrame, selectReferenceTarget, type Ref
 import { validateReferenceMotion } from "@/lib/motion/reference";
 import cameraStyles from "@/components/pose/live-pose-tracker.module.css";
 import styles from "./session.module.css";
+import { FullscreenRegion } from "@/components/ui/fullscreen-region";
 
 const degrees = (value: number | undefined) => value === undefined ? "—" : `${Math.round(value)}°`;
 const phaseLabel = { rest: "Rest", raising: "Raising", target: "Target", lowering: "Lowering" } as const;
 
-export function LiveExerciseSession({ prescription, referenceMotion, twinProfile, onFeedback, onError, onSessionComplete }: LiveExerciseSessionProps) {
+export function LiveExerciseSession({ prescription, referenceMotion, twinProfile, onFeedback, onError, onSessionComplete, onActivityChange, startLabel = "Start session" }: LiveExerciseSessionProps & { onActivityChange?: (active: boolean) => void; startLabel?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<LiveTracker | null>(null);
@@ -107,8 +108,12 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
     setSummary(result);
     setError(null);
     const deliveryFailed = () => reportError({ code: "session_failed", message: "The host application could not accept the session summary. The observations remain visible for review.", recoverable: true });
-    try { void Promise.resolve(callbacks.current.onSessionComplete(result)).catch(deliveryFailed); }
-    catch { deliveryFailed(); }
+    try {
+      void Promise.resolve(callbacks.current.onSessionComplete(result)).then(
+        () => onActivityChange?.(false),
+        () => { deliveryFailed(); onActivityChange?.(false); },
+      );
+    } catch { deliveryFailed(); onActivityChange?.(false); }
   }
 
   function start() {
@@ -123,6 +128,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
         session.current = new AbductionSession(prescription, crypto.randomUUID(), new Date().toISOString(),
           (event) => callbacks.current.onFeedback?.(event));
         setStarted(true);
+        onActivityChange?.(true);
         publish(session.current.current, true);
       } catch {
         reportError({ code: "session_failed", message: "The movement session could not be initialized.", recoverable: false });
@@ -185,6 +191,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
         : assessment?.feedback.message ?? "Face the camera with your shoulders, hips and assessed arm visible.");
 
   return (
+    <FullscreenRegion label="live shoulder abduction session" className={styles.fullscreen}>
     <section aria-label="Shoulder abduction session">
       <div className={styles.plan}>
         <div><h2>Shoulder abduction</h2><p>{prescription.affectedSide === "bilateral" ? "Both anatomical arms together" : `Anatomical ${prescription.affectedSide} arm`} · Front view</p></div>
@@ -195,7 +202,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
         <div className={cameraStyles.cameraColumn}>
           <div className={cameraStyles.cameraHeading}><h2>Camera preview</h2><span className={cameraStyles.mirrorLabel}>Mirrored</span></div>
           <div className={cameraStyles.controls}>
-            <button type="button" className={cameraStyles.primary} onClick={start} disabled={active || !!summary || !!invalid}>{summary ? "Session ended" : active ? "Session active" : error?.code === "model_load_failed" ? "Retry pose model" : error ? "Retry camera" : started ? "Resume session" : "Start session"}</button>
+            <button type="button" className={cameraStyles.primary} onClick={start} disabled={active || !!summary || !!invalid}>{summary ? "Session ended" : active ? "Session active" : error?.code === "model_load_failed" ? "Retry pose model" : error ? "Retry camera" : started ? "Resume session" : startLabel}</button>
             <button type="button" className={cameraStyles.secondary} onClick={pause} disabled={!active || !!summary}>Pause</button>
             <button type="button" className={cameraStyles.secondary} onClick={() => end(true)} disabled={!started || !!summary}>End session</button>
             <button type="button" className={styles.discomfort} onClick={() => end(true, true)} disabled={!started || !!summary}>Report discomfort</button>
@@ -250,5 +257,6 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
         <p className={cameraStyles.description}>These observations are not a diagnosis or safety assessment. Results are provided to the host application through the session callback.</p>
       </section>}
     </section>
+    </FullscreenRegion>
   );
 }

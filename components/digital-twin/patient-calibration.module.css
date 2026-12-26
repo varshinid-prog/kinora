@@ -15,5 +15,8 @@
 .status progress { width: 100%; min-height: .5rem; accent-color: var(--teal); }
 .status p { margin: .25rem 0 0; }
 .disclaimer { grid-column: 1 / -1; margin: 0; color: var(--ink-soft); font-size: .78rem; }
+.fullscreen[data-fullscreen-active="true"] .surface { aspect-ratio: 16 / 9; min-height: min(58vh, 680px); }
+.fullscreen:fullscreen .calibration, .fullscreen.fallback .calibration { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); }
 @media (max-width: 760px) { .calibration { grid-template-columns: minmax(0, 1fr); } .status, .disclaimer { grid-column: 1; } }
+@media (max-width: 760px) { .fullscreen[data-fullscreen-active="true"] .calibration { grid-template-columns: minmax(0,1fr); } .fullscreen[data-fullscreen-active="true"] .surface { min-height: 42vh; } }
 @media (prefers-reduced-motion: reduce) { .calibration * { scroll-behavior: auto; } }

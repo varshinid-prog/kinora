@@ -65,7 +65,7 @@
 .description { margin: .4rem 0 0; line-height: 1.5; }
 .angleGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
 .angleGrid dt { font-size: .87rem; font-weight: 600; color: var(--ink-soft); }
-.angleGrid dd { margin: .2rem 0 0; font-size: clamp(2rem, 3vw, 3rem); font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: -.04em; }
+.angleGrid dd { margin: .2rem 0 0; font-size: clamp(2.65rem, 5vw, 4.2rem); font-variant-numeric: tabular-nums; line-height: 1.05; letter-spacing: -.04em; }
 .diagnostics { margin: 0; display: grid; gap: .65rem; }
 .diagnostics div { display: flex; flex-wrap: wrap; gap: .35rem 1rem; justify-content: space-between; align-items: baseline; }
 .diagnostics dt { color: var(--ink-soft); font-size: .88rem; }

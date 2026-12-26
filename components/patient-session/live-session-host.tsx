@@ -6,7 +6,7 @@ import type { DigitalTwinProfile, ExercisePrescription, MovementIntegrationError
 import { savePatientSession } from "@/app/patient/actions";
 import { sessionSummarySchema } from "@/lib/services/movement-validation";
 
-export function LiveSessionHost({ prescription, referenceMotion, twinProfile }: { prescription: ExercisePrescription; referenceMotion: ReferenceMotion | null; twinProfile: DigitalTwinProfile | null }) {
+export function LiveSessionHost({ prescription, referenceMotion, twinProfile, onActivityChange }: { prescription: ExercisePrescription; referenceMotion: ReferenceMotion | null; twinProfile: DigitalTwinProfile | null; onActivityChange?: (active: boolean) => void }) {
   const [hydrated, setHydrated] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [recovered, setRecovered] = useState(false);
@@ -96,7 +96,7 @@ export function LiveSessionHost({ prescription, referenceMotion, twinProfile }: 
 
   return <section className="session-host" aria-label="Live shoulder abduction assessment">
     {!recovered && <LiveExerciseSession key={`${prescription.id}:${attempt}`} prescription={prescription} referenceMotion={referenceMotion ?? undefined} twinProfile={twinProfile ?? undefined}
-      onSessionComplete={complete} onError={handleEngineError}/>}
+      onSessionComplete={complete} onError={handleEngineError} onActivityChange={onActivityChange}/>}
     {recovered && summaryPreview && <section className="platform-note" aria-label="Recovered session summary"><strong>Recovered completed session</strong><span>{summaryPreview.completedRepetitions} repetitions · {summaryPreview.targetMetRepetitions} met target criteria · {Math.round(summaryPreview.trackingQuality * 100)}% of received frames were ready. These are client-reported observations.</span></section>}
     {unsaved && <section className="platform-note" aria-live="polite"><strong>{saved ? "Session saved" : "Completed session not saved yet"}</strong><span>{unsaved.completedRepetitions} repetitions · {unsaved.targetMetRepetitions} met target criteria · {unsaved.reportedDiscomfort ? "discomfort reported" : "no discomfort reported"}. Camera observations are client-reported, not independently verified clinical evidence.</span></section>}
     {engineError && <p className="form-message" role="alert">{engineError.message}</p>}

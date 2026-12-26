@@ -6,6 +6,7 @@ import { ProportionCalibrator, type CalibrationProgress } from "@/lib/twin/calib
 import { createBrowserTracker } from "@/lib/pose/browser-tracker";
 import { INITIAL_SNAPSHOT, type LiveTracker, type TrackerSnapshot } from "@/lib/pose/live-tracker";
 import { renderSkeleton } from "@/lib/pose/skeleton";
+import { FullscreenRegion } from "@/components/ui/fullscreen-region";
 import styles from "./patient-calibration.module.css";
 
 export function PatientCalibration({ patientId, onComplete, onError }: PatientCalibrationProps) {
@@ -65,6 +66,14 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
     setMessage("Calibration paused. Your camera has been turned off.");
   }
 
+  function cancel() {
+    tracker.current?.stop();
+    calibrator.current = null;
+    setDraft(null);
+    setProgress({ status: "collecting", accepted: 0, required: 20, message: "Calibration cancelled. Start again whenever you are ready." });
+    setMessage("Calibration cancelled. Your camera is off; any unsaved sample draft was discarded.");
+  }
+
   async function save() {
     if (!draft || saving) return;
     setSaving(true);
@@ -86,7 +95,7 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
         : camera.stage === "running" ? "Collecting stable pose samples"
           : draft ? "Ready to save" : "Camera off";
 
-  return <section className={styles.calibration} aria-label="Patient proportion calibration">
+  return <FullscreenRegion label="patient camera calibration" className={styles.fullscreen}><section className={styles.calibration} aria-label="Patient proportion calibration">
     <div className={styles.copy}>
       <p className="eyebrow">PERSONALISED MOVEMENT PROFILE</p>
       <h2>Find a comfortable neutral position</h2>
@@ -102,6 +111,7 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
       <div className={styles.actions}>
         <button type="button" className="auth-submit" onClick={start} disabled={active || saving || !!draft}>{camera.stage === "error" ? camera.error?.code === "model_load_failed" ? "Retry pose model" : "Retry camera" : "Start calibration"}</button>
         <button type="button" className="text-button" onClick={stop} disabled={!active}>Stop camera</button>
+        <button type="button" className="text-button" onClick={cancel} disabled={saving}>Cancel calibration</button>
         {draft && <button type="button" className="auth-submit" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save calibration"}</button>}
         {draft && <button type="button" className="text-button" onClick={start} disabled={saving}>Retake</button>}
       </div>
@@ -109,9 +119,11 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
     <div className={styles.status} role={message ? "status" : "status"} aria-live="polite" aria-atomic="true">
       <strong>{status}</strong>
       <span>{message || progress.message}</span>
-      {camera.stage === "running" && progress.status !== "ready" && <progress value={Math.min(progress.accepted, progress.required)} max={progress.required} aria-label="Reliable calibration samples collected" />}
+      <span>Tracking quality: {camera.stage === "running" ? `${camera.tracking.status} · ${Math.round(camera.tracking.confidence * 100)}% required-joint confidence` : "Not measuring"}</span>
+      {progress.status !== "ready" && <><span>Reliable neutral samples: {Math.min(progress.accepted, progress.required)} of {progress.required}</span>
+        {camera.stage === "running" && <progress value={Math.min(progress.accepted, progress.required)} max={progress.required} aria-label="Reliable calibration samples collected" />}</>}
       {camera.stage === "error" && camera.error && <p role="alert">{camera.error.message}</p>}
     </div>
     <p className={styles.disclaimer}>This proportional model is a simplified visual aid, not an anatomical reconstruction or clinical measurement.</p>
-  </section>;
+  </section></FullscreenRegion>;
 }

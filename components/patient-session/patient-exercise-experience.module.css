@@ -1,0 +1,24 @@
+.workspace { display: grid; gap: 1rem; min-width: 0; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: .8rem; }
+.modes, .viewToggle { display: flex; flex-wrap: wrap; gap: .4rem; }
+.modes button, .viewToggle button, .calibrateButton { min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); padding: .55rem .8rem; color: var(--ink); background: var(--surface); font: inherit; font-weight: 700; cursor: pointer; }
+.modes button[aria-pressed="true"], .viewToggle button[aria-pressed="true"] { color: var(--ink); background: var(--teal-soft); border-color: var(--teal); }
+.modes button:disabled, .calibrateButton:disabled { opacity: .55; cursor: not-allowed; }
+.calibrateButton { color: var(--surface); background: var(--teal); border-color: var(--teal); }
+.modeLock, .practiceNote { margin: 0; color: var(--ink); border-inline-start: 3px solid var(--rust); padding: .65rem .8rem; background: var(--surface); }
+.calibration { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.modePanel { min-width: 0; padding-top: .5rem; }
+.modeHeading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.modeHeading h2 { margin: 0; font: 400 clamp(1.5rem,2.8vw,2.15rem)/1.2 Georgia,"Times New Roman",serif; }
+.modeHeading p:not(.eyebrow) { max-width: 62rem; margin: .4rem 0 0; color: var(--ink-soft); }
+.calibrationNotice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; margin: 1rem 0; padding: .8rem 1rem; color: var(--ink); background: var(--teal-soft); border-inline-start: 3px solid var(--teal); }
+.calibrationNotice p { max-width: 50rem; margin: 0; }
+.liveFullscreen { margin-top: 1rem; }
+.liveComparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.45fr); align-items: start; gap: 1.4rem; }
+.liveSingle { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 1.4rem; }
+.referencePanel, .livePanel { min-width: 0; border-top: 1px solid var(--line); padding-top: .8rem; }
+.referencePanel h3, .livePanel h3 { margin: 0 0 .7rem; font-size: 1rem; }
+.referencePanel > section { width: 100%; }
+.practiceNote { border-color: var(--teal); }
+@media (max-width: 900px) { .liveComparison { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 520px) { .modes { display: grid; grid-template-columns: minmax(0,1fr); width: 100%; } .modes button, .calibrateButton { width: 100%; } .toolbar > .calibrateButton { width: 100%; } .viewToggle { width: 100%; } .viewToggle button { flex: 1 1 auto; } }

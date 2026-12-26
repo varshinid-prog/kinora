@@ -8,13 +8,14 @@ import { renderSkeleton } from "@/lib/pose/skeleton";
 import { ReferenceRecorder, type CaptureSnapshot } from "@/lib/motion/recorder";
 import { supportedReferenceSide } from "@/lib/motion/reference";
 import { ReferenceMotionPlayer } from "./reference-motion-player";
+import { FullscreenRegion } from "@/components/ui/fullscreen-region";
 import cameraStyles from "@/components/pose/live-pose-tracker.module.css";
 import styles from "./reference.module.css";
 
 export function MotionRecorder(props: MotionRecorderProps) {
   // Changing the host's exercise or anatomical side must cancel any active
   // capture and prevent a recording from being attributed to the new selection.
-  return <RecorderInstance key={`${props.exerciseType}:${props.affectedSide}`} {...props} />;
+  return <FullscreenRegion label="therapist reference capture"><RecorderInstance key={`${props.exerciseType}:${props.affectedSide}`} {...props} /></FullscreenRegion>;
 }
 
 function RecorderInstance({ exerciseType, affectedSide, onRecordingComplete, onError }: MotionRecorderProps) {

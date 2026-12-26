@@ -6,9 +6,12 @@ import { digitalTwinProfileSchema, type DigitalTwinViewerProps, type MovementInt
 import { retargetReferenceFrame, makeTargetPose, type ReferenceTarget, type RetargetedArm, type RetargetedPose } from "@/lib/twin/retarget";
 import { validateReferenceMotion } from "@/lib/motion/reference";
 import { interpolateReference } from "@/lib/motion/reference";
+import { playbackPosition, type PlaybackClock } from "@/lib/motion/playback-clock";
+import { FullscreenRegion } from "@/components/ui/fullscreen-region";
 import styles from "./digital-twin-viewer.module.css";
 
 type View = "front" | "quarter" | "side";
+interface SynchronizedPlayback { clock: PlaybackClock; playing: boolean; positionMs: number; onPlaybackEnd: () => void }
 interface Bone { mesh: THREE.Mesh; radius: number }
 interface Rig { group: THREE.Group; leftUpper: Bone; leftForearm: Bone; rightUpper: Bone; rightForearm: Bone; leftShoulder: THREE.Mesh; rightShoulder: THREE.Mesh; leftElbow: THREE.Mesh; rightElbow: THREE.Mesh; leftWrist: THREE.Mesh; rightWrist: THREE.Mesh; profileScale: number }
 
@@ -53,7 +56,7 @@ function renderRig(rig: Rig, pose: RetargetedPose, renderer: THREE.WebGLRenderer
   renderer.render(scene, camera);
 }
 
-export function DigitalTwinViewer({ profile, motion, constraints, playing = false, onReady, onPlaybackEnd, onError }: DigitalTwinViewerProps) {
+export function DigitalTwinViewer({ profile, motion, constraints, playing = false, onReady, onPlaybackEnd, onError, synchronized }: DigitalTwinViewerProps & { synchronized?: SynchronizedPlayback }) {
   const host = useRef<HTMLDivElement>(null);
   const renderer = useRef<THREE.WebGLRenderer | null>(null);
   const scene = useRef<THREE.Scene | null>(null);
@@ -64,6 +67,7 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
   const playhead = useRef(0);
   const currentPose = useRef<RetargetedPose | null>(null);
   const callbacks = useRef({ onReady, onPlaybackEnd, onError });
+  const synchronizedRef = useRef(synchronized);
   const [view, setView] = useState<View>("front");
   const [problem, setProblem] = useState("");
   const [ready, setReady] = useState(false);
@@ -83,6 +87,7 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
   }, [validatedProfile, validatedMotion, constraints]);
 
   useEffect(() => { callbacks.current = { onReady, onPlaybackEnd, onError }; }, [onReady, onPlaybackEnd, onError]);
+  useEffect(() => { synchronizedRef.current = synchronized; }, [synchronized]);
 
   useEffect(() => {
     const hostNode = host.current;
@@ -158,26 +163,45 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
   useEffect(() => {
     cancelAnimationFrame(animation.current);
     if (!playing || !validatedMotion || !targets.length || !rig.current || !renderer.current || !scene.current || !camera.current) return;
-    const offset = playhead.current;
+    const initialSync = synchronizedRef.current;
+    const offset = initialSync ? playbackPosition(initialSync.clock, performance.now()) : playhead.current;
     const start = performance.now() - offset;
     let done = false;
     const tick = (now: number) => {
-      const time = Math.min(validatedMotion.durationMs, now - start);
+      const liveSync = synchronizedRef.current;
+      const time = liveSync ? playbackPosition(liveSync.clock, now) : Math.min(validatedMotion.durationMs, now - start);
       const sample = interpolateReference(validatedMotion, time);
       if (sample && validatedProfile && rig.current && renderer.current && scene.current && camera.current) {
         const pose = retargetReferenceFrame(sample, validatedProfile, validatedMotion.affectedSide, constraints);
         if (pose) { currentPose.current = pose; renderRig(rig.current, pose, renderer.current, scene.current, camera.current); }
       }
-      playhead.current = time;
-      if (time >= validatedMotion.durationMs && !done) { done = true; playhead.current = 0; try { callbacks.current.onPlaybackEnd?.(); } catch { /* host callbacks must not interrupt playback cleanup */ } return; }
+      if (!liveSync) playhead.current = time;
+      if (time >= validatedMotion.durationMs && !done) {
+        done = true; playhead.current = 0;
+        try {
+          if (liveSync) liveSync.onPlaybackEnd();
+          else callbacks.current.onPlaybackEnd?.();
+        } catch { /* host callbacks must not interrupt playback cleanup */ }
+        return;
+      }
       animation.current = requestAnimationFrame(tick);
     };
     animation.current = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(animation.current); if (!done) playhead.current = Math.min(validatedMotion.durationMs, Math.max(offset, performance.now() - start)); };
-  }, [playing, validatedMotion, validatedProfile, targets, constraints]);
+  }, [playing, synchronized?.clock, synchronized?.playing, validatedMotion, validatedProfile, targets, constraints]);
+
+  useEffect(() => {
+    const liveSync = synchronizedRef.current;
+    if (!liveSync || liveSync.playing || !validatedMotion || !validatedProfile || !rig.current || !renderer.current || !scene.current || !camera.current) return;
+    const sample = interpolateReference(validatedMotion, liveSync.positionMs);
+    const pose = sample && retargetReferenceFrame(sample, validatedProfile, validatedMotion.affectedSide, constraints);
+    if (!pose || !rig.current || !renderer.current || !scene.current || !camera.current) return;
+    currentPose.current = pose;
+    renderRig(rig.current, pose, renderer.current, scene.current, camera.current);
+  }, [synchronized?.positionMs, synchronized?.playing, validatedMotion, validatedProfile, constraints]);
 
   if (!validatedProfile) return <p className={styles.fallback} role="status">A valid patient calibration is required for the proportional 3D preview. The live 2D movement assessment can still be used.</p>;
-  return <section className={styles.viewer} aria-label="Patient-specific proportional movement preview">
+  return <FullscreenRegion label="personalized three-dimensional movement model" className={styles.fullscreen}><section className={styles.viewer} aria-label="Patient-specific proportional movement preview">
     <div className={styles.toolbar}>
       <label htmlFor="twin-view">View angle</label>
       <select id="twin-view" value={view} onChange={(event) => setView(event.target.value as View)}><option value="front">Front</option><option value="quarter">Quarter turn</option><option value="side">Side</option></select>
@@ -187,5 +211,5 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
     {problem && <div className={styles.error} role="alert"><p>{problem}</p><button type="button" className="auth-submit" onClick={() => { setProblem(""); setReady(false); setRetryKey((value) => value + 1); }}>Retry 3D preview</button></div>}
     {!motion && <p className={styles.caption}>Neutral procedural model · relative proportions only · not an anatomical reconstruction.</p>}
     {motion && !validatedMotion && <p className={styles.caption} role="status">The stored reference is invalid or incompatible; the model remains in a neutral pose.</p>}
-  </section>;
+  </section></FullscreenRegion>;
 }

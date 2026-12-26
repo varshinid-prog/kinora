@@ -8,4 +8,5 @@
 .surface > span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-soft); }
 .caption, .fallback { color: var(--ink-soft); font-size: .86rem; }
 .error { border-left: 3px solid #b45b31; padding: .65rem .8rem; color: #78331f; background: var(--surface); }
+.fullscreen[data-fullscreen-active="true"] .surface { height: min(68vh, 760px); min-height: 360px; aspect-ratio: auto; }
 @media (max-width: 420px) { .surface { min-height: 220px; } }

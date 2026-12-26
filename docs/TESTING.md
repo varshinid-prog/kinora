@@ -2,6 +2,26 @@
 
 Tests and camera observations establish engineering behavior only; they do not establish clinical effectiveness or safety.
 
+## Patient exercise experience follow-up — 2026-12-27
+
+- Root cause of Alex's missing personalized preview: the current authenticated patient had a valid assignment and reference but no `digital_twins` calibration row. The exercise correctly withheld proportional body geometry; the earlier page did not expose calibration clearly from the assignment itself. Calibration now has a direct action on the assigned exercise and updates the view from the successful server-action result.
+- The patient exercise route now exposes Learn, Practice and Assessed modes. Learn shares a monotonic clock between the validated source reference and profile-retargeted 3D model. Practice reuses the live engine and stores only a component-local summary. The tested mode policy permits persisted session UI only in Assessed mode. The existing `LiveSessionHost` remains the sole session persistence/retry path.
+- A reusable fullscreen region covers recorder, reference playback, calibration, 3D twin and live session surfaces, with native `fullscreenchange` tracking and a fixed viewport fallback. Camera and session subtrees remain mounted through fullscreen changes; prior tracker and Three.js cleanup paths remain in place.
+- Added regression coverage for calibration ownership/schema gating, reference immutability, shared playback timestamp/seek/speed/pause semantics, Learn/Practice persistence isolation and native/fallback fullscreen state. Automated results for this change: `npm test -- --run` passed 113 tests across 22 files; `npm run typecheck` passed; `npm run lint` passed without warnings. Production build and final `git diff --check` are recorded after completion below.
+- Authenticated Chrome review used the optimized local production server on port 3001 with Alex's existing session. It confirmed the exercise page, Learn/Practice/Assessed mode controls, direct calibration action, the original right-side 36-pose reference, all visible fullscreen affordances, and the live Practice assessment panel with camera off. Switching to Practice showed its “not saved” boundary and did not request camera access. No calibration save, 3D render/synchronized playback, camera inference, target overlay, assessed persistence or therapist review was performed. A full user-driven webcam flow remains pending.
+- The existing `localhost:3000` dev server was serving its older route bundle and held the Next dev lock. A fresh dev server could not start on the same build directory, and process termination was denied by the managed sandbox. The optimized production build passed; restart `npm run dev` from this checkout before local development acceptance.
+
+### Remaining physical acceptance
+
+1. Restart `npm run dev` from this checkout; sign in as Alex and verify the assignment still appears.
+2. Deny camera access, retry after granting it, then verify camera failure and model failure have distinct messages and retries release prior tracks.
+3. Complete calibration in a well-lit, front-facing neutral pose; verify progress/confidence, save, refresh, sign out/in and confirm the same patient profile unlocks the model. Recalibrate and cancel once.
+4. Play/scrub/seek at multiple speeds and confirm 2D reference and twin correspond at the same source timestamps and preserve anatomical side and limits. Check 2D fallback with WebGL disabled/unavailable.
+5. In Practice, confirm actual skeleton plus phase target, angle/phase/tracking guidance and side-by-side/combined layouts; leave the mode and confirm no session/progress entry was created.
+6. In Assessed mode, confirm angle/range/max, dosage, phase, supported warnings, tracking abstention, pause/stop/finish, persisted session and therapist review. Test network failure and recovery with one retry.
+7. Exercise fullscreen and Escape/minimise across all surfaces; verify playback/camera/repetition state remains intact. Check camera release on route exit and mode switch. Review responsive layouts at 375, 768, 1024 and 1440 CSS pixels.
+8. Measure live inference FPS and rendered display FPS separately on the target device; existing camera diagnostics report inference availability/FPS, but no new physical performance benchmark was run here.
+
 ## Current verification
 
 - MediaPipe CSP regression follow-up (2026-12-26): clean install ran the asset `postinstall`; all four generated 0.10.32 SIMD/non-SIMD loader/WASM files matched their pinned SHA-256 checksums, and the local Lite model matched its pinned digest. Development and optimized production both returned HTTP 200 for all five same-origin assets; the WASM response used `application/wasm`. CSP headers included explicit `script-src-elem 'self'`, `connect-src 'self'` and `worker-src 'self'` and no jsDelivr or Google Storage origins.
