@@ -10,9 +10,11 @@ const MAX_RELATIVE_VARIATION = 0.18;
 export type CalibrationProgress =
   | { status: "collecting"; accepted: number; required: number; message: string }
   | { status: "ready"; profile: DigitalTwinProfile; message: string }
-  | { status: "rejected"; accepted: number; required: number; message: string };
+  | { status: "rejected"; accepted: number; required: number; message: string; lowConfidenceJoints?: readonly { name: string; visibility: number; presence: number | null; confidence: number }[] };
 
 type Ratios = Omit<BodyProportions, "sampleCount">;
+
+type Measurement = { ok: true; ratios: Ratios } | { ok: false; message: string; lowConfidenceJoints?: readonly { name: string; visibility: number; presence: number | null; confidence: number }[] };
 
 function distance(a: { x: number; y: number }, b: { x: number; y: number }, width: number, height: number): number {
   return Math.hypot((a.x - b.x) * width, (a.y - b.y) * height);
@@ -24,12 +26,29 @@ function median(values: readonly number[]): number {
   return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
 }
 
-function measure(frame: PoseFrame, width: number, height: number): Ratios | null {
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 120 || height < 120) return null;
+function measure(frame: PoseFrame, width: number, height: number): Measurement {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 120 || height < 120) {
+    return { ok: false, message: "Waiting for a usable camera frame. Keep the preview open and check that the camera is unobstructed." };
+  }
   const points = indexLandmarks(frame.imageLandmarks);
   const names = ["left_shoulder", "right_shoulder", "left_hip", "right_hip", "left_elbow", "right_elbow", "left_wrist", "right_wrist"];
   const joints = new Map(names.map((name) => [name, points.get(name)]));
-  if ([...joints.values()].some((point) => landmarkConfidence(point) < CALIBRATION_CONFIDENCE)) return null;
+  const missing = [...joints.entries()].filter(([, point]) => !point).map(([name]) => name.replaceAll("_", " "));
+  if (missing.length === names.length) {
+    return { ok: false, message: "No full upper-body pose detected. Move back and face the camera so both shoulders, hips, elbows and wrists are visible." };
+  }
+  if (missing.length) {
+    const jointsText = missing.length > 2 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : missing.join(" and ");
+    return { ok: false, message: `Kinora cannot see the ${jointsText}. Reposition so those joints stay inside the camera frame.` };
+  }
+  const lowConfidence = [...joints.entries()].filter(([, point]) => landmarkConfidence(point) < CALIBRATION_CONFIDENCE);
+  if (lowConfidence.length) {
+    const names = lowConfidence.map(([name]) => name.replaceAll("_", " "));
+    const jointsText = names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join(" and ");
+    return { ok: false, message: `Tracking sees the pose, but needs clearer ${jointsText}. Face the camera, improve front lighting and keep those joints inside the frame.`,
+      lowConfidenceJoints: lowConfidence.map(([name, point]) => ({ name: name.replaceAll("_", " "),
+        visibility: point?.visibility ?? 0, presence: point?.presence ?? null, confidence: landmarkConfidence(point) })) };
+  }
   const p = (name: string) => joints.get(name)!;
   const shoulderMid = { x: (p("left_shoulder").x + p("right_shoulder").x) / 2, y: (p("left_shoulder").y + p("right_shoulder").y) / 2 };
   const hipMid = { x: (p("left_hip").x + p("right_hip").x) / 2, y: (p("left_hip").y + p("right_hip").y) / 2 };
@@ -53,16 +72,23 @@ function measure(frame: PoseFrame, width: number, height: number): Ratios | null
     (p("right_shoulder").x - p("left_shoulder").x) * width));
   const hipTilt = Math.abs(Math.atan2((p("right_hip").y - p("left_hip").y) * height,
     (p("right_hip").x - p("left_hip").x) * width));
-  if (![torso, shoulderWidth, hipWidth, ...upper, ...forearm, unit].every(Number.isFinite)
-    || torso < 35 || upper.some((n) => n < 20) || forearm.some((n) => n < 20)
-    || !neutralArms || shoulderWidth / torso < 0.5 || shoulderWidth / torso > 2.1 || hipWidth / shoulderWidth < 0.35
-    || shoulderTilt > 0.34 || hipTilt > 0.4) return null;
-  return {
+  if (![torso, shoulderWidth, hipWidth, ...upper, ...forearm, unit].every(Number.isFinite)) {
+    return { ok: false, message: "Some body landmarks are not stable yet. Pause naturally and keep your upper body in view." };
+  }
+  if (torso < 35 || upper.some((n) => n < 20) || forearm.some((n) => n < 20)) {
+    return { ok: false, message: "Move a little closer while keeping both shoulders, hips, elbows and wrists visible." };
+  }
+  if (!neutralArms) return { ok: false, message: "Stand facing the camera and let both arms rest comfortably at your sides." };
+  if (shoulderWidth / torso < 0.5 || shoulderWidth / torso > 2.1 || hipWidth / shoulderWidth < 0.35) {
+    return { ok: false, message: "Turn to face the camera more squarely and keep both hips and shoulders visible." };
+  }
+  if (shoulderTilt > 0.34 || hipTilt > 0.4) return { ok: false, message: "Stand upright and level your shoulders and hips; avoid leaning." };
+  return { ok: true, ratios: {
     shoulderWidthRatio: shoulderWidth / unit,
     torsoLengthRatio: torso / unit,
     upperArmLengthRatio: avgUpper / unit,
     forearmLengthRatio: avgForearm / unit,
-  };
+  } };
 }
 
 export function estimateBodyProportions(samples: readonly Ratios[]): { ok: true; proportions: BodyProportions } | { ok: false; message: string } {
@@ -94,11 +120,12 @@ export class ProportionCalibrator {
       return { status: "rejected", accepted: this.samples.length, required: CALIBRATION_MIN_FRAMES, message: "Tracking paused. Keep your shoulders, hips, elbows and wrists in view." };
     }
     if (frame.timestampMs - this.lastAt < CALIBRATION_SAMPLE_INTERVAL_MS) return this.progress();
-    const ratios = measure(frame, width, height);
-    if (!ratios) return { status: "rejected", accepted: this.samples.length, required: CALIBRATION_MIN_FRAMES, message: "Calibration needs a steady, front-facing pose with both arms relaxed and all upper-body joints visible." };
+    const measurement = measure(frame, width, height);
+    if (!measurement.ok) return { status: "rejected", accepted: this.samples.length, required: CALIBRATION_MIN_FRAMES, message: measurement.message,
+      ...(measurement.lowConfidenceJoints ? { lowConfidenceJoints: measurement.lowConfidenceJoints } : {}) };
     this.firstAt ??= frame.timestampMs;
     this.lastAt = frame.timestampMs;
-    this.samples.push(ratios);
+    this.samples.push(measurement.ratios);
     return this.progress();
   }
 

@@ -18,6 +18,7 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
   const calibrator = useRef<ProportionCalibrator | null>(null);
   const completionReported = useRef(false);
   const lastSampleTrace = useRef({ accepted: 0, lastRejectedAt: -Infinity });
+  const lastReasonUpdateAt = useRef(-Infinity);
   const previousStage = useRef("idle");
   const progressRef = useRef<CalibrationProgress>(INITIAL_CALIBRATION_PROGRESS);
   const [camera, setCamera] = useState<TrackerSnapshot>(INITIAL_SNAPSHOT);
@@ -44,6 +45,7 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
     calibrator.current = new ProportionCalibrator(patientId);
     completionReported.current = false;
     lastSampleTrace.current = { accepted: 0, lastRejectedAt: -Infinity };
+    lastReasonUpdateAt.current = -Infinity;
     setWasSaved(false);
     setDraft(null);
     setMessage("");
@@ -66,14 +68,19 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
           const previous = progressRef.current;
           const nextCount = next.status === "ready" ? null : next.accepted;
           const previousCount = previous.status === "ready" ? null : previous.accepted;
-          if (next.status !== previous.status || nextCount !== previousCount || next.message !== previous.message) {
+          const detailsChanged = next.status === "rejected" && previous.status === "rejected"
+            && JSON.stringify(next.lowConfidenceJoints) !== JSON.stringify(previous.lowConfidenceJoints);
+          const reasonUpdateDue = detailsChanged && performance.now() - lastReasonUpdateAt.current >= 500;
+          if (next.status !== previous.status || nextCount !== previousCount || next.message !== previous.message || reasonUpdateDue) {
             progressRef.current = next;
             setProgress(next);
+            if (next.status === "rejected") lastReasonUpdateAt.current = performance.now();
           }
           if (next.status === "rejected") {
             const now = performance.now();
             if (now - lastSampleTrace.current.lastRejectedAt >= 1000) {
-              calibrationDiagnostic("sample-rejected", { accepted: next.accepted, required: next.required, reason: next.message });
+              calibrationDiagnostic("sample-rejected", { accepted: next.accepted, required: next.required, reason: next.message,
+                lowConfidenceJoints: next.lowConfidenceJoints?.map((joint) => `${joint.name}: visibility ${Math.round(joint.visibility * 100)}%, presence ${joint.presence === null ? "n/a" : `${Math.round(joint.presence * 100)}%`}, effective ${Math.round(joint.confidence * 100)}%`).join("; ") ?? null });
               lastSampleTrace.current.lastRejectedAt = now;
             }
           } else if (next.status === "collecting" && next.accepted > lastSampleTrace.current.accepted) {
@@ -171,7 +178,9 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
         {!visible && <div className={styles.placeholder}><strong>{camera.stage === "requesting-camera" ? "Waiting for camera access" : camera.stage === "error" ? camera.error?.code === "model_load_failed" ? "Pose model unavailable" : "Camera unavailable" : wasSaved ? "Calibration saved" : "Camera is off"}</strong><span>{camera.stage === "error" ? camera.error?.message : wasSaved ? "Your saved calibration is ready in the personalized model above." : "Start calibration to check framing and collect pose-only samples."}</span></div>}
       </div>
       <div className={styles.actions}>
-        <button type="button" className="auth-submit" onClick={() => start()} disabled={active || saving || !!draft}>{camera.stage === "error" ? camera.error?.code === "model_load_failed" ? "Retry pose model" : "Retry camera" : "Start calibration"}</button>
+        <button type="button" className={`auth-submit ${styles.startButton}`} onClick={() => start()} disabled={active || saving || !!draft}>
+          {saving ? "Saving calibration…" : camera.stage === "requesting-camera" ? "Requesting camera…" : camera.stage === "loading-model" ? "Loading pose model…" : camera.stage === "running" ? draft ? "Ready to review" : "Collecting samples" : camera.stage === "error" ? camera.error?.code === "model_load_failed" ? "Retry pose model" : "Retry camera" : wasSaved ? "Calibration saved" : "Start calibration"}
+        </button>
         <button type="button" className="text-button" onClick={stop} disabled={!active}>Stop camera</button>
         {!wasSaved && <button type="button" className="text-button" onClick={cancel} disabled={saving}>Cancel calibration</button>}
         {draft && <button type="button" className="auth-submit" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save calibration"}</button>}
@@ -180,9 +189,10 @@ export function PatientCalibration({ patientId, onComplete, onError }: PatientCa
     </div>
     <div className={styles.status} role={message ? "status" : "status"} aria-live="polite" aria-atomic="true">
       <strong>{status}</strong>
-      <span>{message || (camera.stage === "running" && camera.tracking.message) || progress.message}</span>
+      <span>{message || (progress.status === "rejected" ? progress.message : camera.stage === "running" ? camera.tracking.message : progress.message)}</span>
       <span>Tracking quality: {camera.stage === "running" ? `${camera.tracking.status} · ${Math.round(camera.tracking.confidence * 100)}% required-joint confidence` : "Not measuring"}</span>
       {progress.status !== "ready" && <><span>Reliable neutral samples: {Math.min(progress.accepted, progress.required)} of {progress.required}</span>
+        {progress.status === "rejected" && progress.lowConfidenceJoints && <span>Required-joint confidence (75% minimum): {progress.lowConfidenceJoints.map((joint) => `${joint.name} ${Math.round(joint.confidence * 100)}%`).join(" · ")}</span>}
         {camera.stage === "running" && <progress value={Math.min(progress.accepted, progress.required)} max={progress.required} aria-label="Reliable calibration samples collected" />}</>}
       {camera.stage === "error" && camera.error && <p role="alert">{camera.error.message}</p>}
     </div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withKnownTFLiteInfoFiltered } from "@/lib/pose/media-pipeline-diagnostics";
+import { withKnownTFLiteInfoFiltered, withKnownTFLiteInfoFilteredAsync } from "@/lib/pose/media-pipeline-diagnostics";
 
 describe("MediaPipe development diagnostic filter", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -25,5 +25,21 @@ describe("MediaPipe development diagnostic filter", () => {
     const original = console.error;
     withKnownTFLiteInfoFiltered(() => undefined, false);
     expect(console.error).toBe(original);
+  });
+
+  it("filters a runtime error handler captured during async MediaPipe initialization", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let capturedRuntimeError: typeof console.error | undefined;
+    await withKnownTFLiteInfoFilteredAsync(async () => {
+      capturedRuntimeError = console.error;
+      await Promise.resolve();
+    }, true);
+    expect(capturedRuntimeError).toBeDefined();
+    withKnownTFLiteInfoFiltered(() => {
+      capturedRuntimeError?.("INFO: Created TensorFlow Lite XNNPACK delegate for CPU.");
+      capturedRuntimeError?.("Unrelated model failure");
+    }, true);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith("Unrelated model failure");
   });
 });

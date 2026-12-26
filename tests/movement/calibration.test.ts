@@ -30,7 +30,9 @@ describe("patient proportion calibration", () => {
 
   it("rejects low confidence, out-of-view and unstable proportions", () => {
     const calibrator = new ProportionCalibrator("4a634bdc-c364-463d-bc7d-df26624fa13d");
-    expect(calibrator.add(neutralFrame(0, 0.4), 640, 480).status).toBe("rejected");
+    const lowConfidence = calibrator.add(neutralFrame(0, 0.4), 640, 480);
+    expect(lowConfidence.status).toBe("rejected");
+    expect(lowConfidence.message).toContain("clearer left shoulder");
     const varying = Array.from({ length: 24 }, (_, index) => ({
       shoulderWidthRatio: index % 2 ? 0.2 : 0.8,
       torsoLengthRatio: 0.5,
@@ -39,7 +41,45 @@ describe("patient proportion calibration", () => {
     }));
     expect(estimateBodyProportions(varying).ok).toBe(false);
     const incomplete = neutralFrame(100);
-    expect(calibrator.add({ ...incomplete, imageLandmarks: incomplete.imageLandmarks.slice(0, 2) }, 640, 480).status).toBe("rejected");
+    const incompleteProgress = calibrator.add({ ...incomplete, imageLandmarks: incomplete.imageLandmarks.slice(0, 2) }, 640, 480);
+    expect(incompleteProgress.status).toBe("rejected");
+    expect(incompleteProgress.message).toContain("cannot see the left hip");
+  });
+
+  it("distinguishes no detected upper-body pose from low joint confidence", () => {
+    const calibrator = new ProportionCalibrator("4a634bdc-c364-463d-bc7d-df26624fa13d");
+    const progress = calibrator.add({ timestampMs: 0, mirroredForDisplay: true, imageLandmarks: [] }, 640, 480);
+    expect(progress).toMatchObject({ status: "rejected", accepted: 0 });
+    expect(progress.message).toContain("No full upper-body pose detected");
+  });
+
+  it("explains why a visible but below-threshold joint is not accepted", () => {
+    const calibrator = new ProportionCalibrator("4a634bdc-c364-463d-bc7d-df26624fa13d");
+    const frame = neutralFrame(0, 0.95);
+    const lowWrist = { ...frame, imageLandmarks: frame.imageLandmarks.map((point) => point.name === "right_wrist" ? { ...point, visibility: 0.7 } : point) };
+    const progress = calibrator.add(lowWrist, 640, 480);
+    expect(progress).toMatchObject({ status: "rejected", accepted: 0 });
+    expect(progress.message).toContain("right wrist");
+    expect(progress.message).toContain("front lighting");
+    if (progress.status === "rejected") expect(progress.lowConfidenceJoints).toContainEqual({ name: "right wrist", visibility: 0.7, presence: 0.95, confidence: 0.7 });
+  });
+
+  it("reports neutral-position guidance without accepting raised arms", () => {
+    const calibrator = new ProportionCalibrator("4a634bdc-c364-463d-bc7d-df26624fa13d");
+    const frame = neutralFrame(0, 0.95);
+    const raisedArm = { ...frame, imageLandmarks: frame.imageLandmarks.map((point) => point.name === "left_elbow" ? { ...point, y: 0.2 } : point) };
+    const progress = calibrator.add(raisedArm, 640, 480);
+    expect(progress).toMatchObject({ status: "rejected", accepted: 0 });
+    expect(progress.message).toContain("arms rest comfortably at your sides");
+  });
+
+  it("advances accepted samples for valid frames while preserving the duration gate", () => {
+    const calibrator = new ProportionCalibrator("4a634bdc-c364-463d-bc7d-df26624fa13d");
+    expect(calibrator.add(neutralFrame(0), 640, 480)).toMatchObject({ status: "collecting", accepted: 1 });
+    for (let index = 1; index < CALIBRATION_MIN_FRAMES; index++) {
+      expect(calibrator.add(neutralFrame(index * 80), 640, 480)).toMatchObject({ status: "collecting", accepted: index + 1 });
+    }
+    expect(calibrator.result()).toMatchObject({ ok: true });
   });
 
   it("does not sample the same camera interval repeatedly", () => {
