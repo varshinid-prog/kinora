@@ -27,7 +27,7 @@ export default function MovementDevPage() {
         <p><Link href="/dev/movement/reference">Open reference motion capture</Link></p>
       </section>
       <DemoMovementSession />
-      <p className={styles.notice}>Prototype testing only. These measurements are view-dependent and are not clinically validated. Reference capture is available in the separate development view; digital twin guidance is deferred.</p>
+      <p className={styles.notice}>Prototype testing only. These measurements are view-dependent and are not clinically validated. Reference capture is available in the separate development view. Patient-specific retargeting and visual target guidance are available only through an assigned exercise with a valid calibration.</p>
     </main>
   );
 }

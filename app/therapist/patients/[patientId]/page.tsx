@@ -11,15 +11,20 @@ import { PlatformHeader } from "@/components/ui/platform-header";
 import { requirePlatformRole } from "@/lib/supabase/account";
 import { getTherapistPatientDetail } from "@/lib/services/workflows";
 
-export default async function PatientDetailPage({ params }: { params: Promise<{ patientId: string }> }) {
+export default async function PatientDetailPage({ params, searchParams }: { params: Promise<{ patientId: string }>; searchParams: Promise<{ assignment?: string | string[] }> }) {
   const account = await requirePlatformRole("therapist");
   if (account.status !== "ready") return <main className="platform-page"><h1>Therapist access required</h1></main>;
-  const { patientId } = await params;
+  const [{ patientId }, query] = await Promise.all([params, searchParams]);
   const result = await getTherapistPatientDetail(account.id, patientId);
   if (!result.ok && result.error === "not-found") notFound();
+  const assignmentId = typeof query.assignment === "string" ? query.assignment : null;
+  const confirmedAssignment = result.ok && assignmentId
+    ? result.value.prescriptions.find((prescription) => prescription.id === assignmentId && prescription.referenceMotion !== null)
+    : undefined;
   return <main className="platform-page"><PlatformHeader role="therapist" displayName={account.displayName}/>
     {!result.ok ? <section className="platform-state" role="alert"><h1>Patient record unavailable</h1><p>Kinora could not load this record.</p><Link className="quiet-link" href="/therapist/patients">Return to patients</Link></section> : <div className="workflow-page profile-page">
       <Link className="quiet-link" href="/therapist/patients">← Patients</Link><p className="eyebrow">PATIENT PROFILE</p><h1>{result.value.patient.displayName}</h1>
+      {confirmedAssignment && <p className="save-success" role="status">Reference saved and exercise assigned to {result.value.patient.displayName}.</p>}
       <p className="platform-lede">{result.value.patient.affectedSide ? `${result.value.patient.affectedSide} side affected` : "Affected side not recorded"} · {result.value.patient.profileId ? "Patient account linked" : "No patient account linked"}</p>
       <div className="section-heading"><div><p className="eyebrow">CLINICAL DETAILS</p><h2>Patient information</h2></div></div>
       <PatientForm action={updatePatient} patientId={patientId} initial={{ displayLabel: result.value.patient.displayLabel, affectedSide: result.value.patient.affectedSide ?? "", rehabilitationNotes: result.value.patient.rehabilitationNotes }}/>

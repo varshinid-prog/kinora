@@ -20,6 +20,6 @@ export default function ReferenceDevPage() {
       <p>Record one front-view shoulder abduction and review the skeletal playback. Development testing only; no real patient data or server storage.</p>
     </section>
     <DemoReference />
-    <p className={styles.notice}>Reference geometry is projected 2D, not a clinically validated model. A therapist must review the recording before assignment. Patient-specific digital twin and target comparison are deferred.</p>
+    <p className={styles.notice}>Reference geometry is projected 2D, not a clinically validated model. A therapist must review it before assignment. In the patient workspace, a valid calibration enables relative-proportion retargeting and phase-aligned visual guidance within prescription limits; Kinora does not calculate a numeric comparison score.</p>
   </main>;
 }

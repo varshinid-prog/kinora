@@ -111,3 +111,12 @@ export function validateReferenceForExercise(value: unknown, exerciseId: string,
   if (referenceExerciseId !== exerciseId) return { ok: false as const, message: "Saved reference belongs to a different exercise." };
   return result;
 }
+
+/** PostgREST serializes timestamptz with an explicit offset; normalize it to the
+ * canonical UTC form expected by the transport contract before validating stored data. */
+export function normalizePersistedReference(value: unknown): unknown {
+  if (!value || typeof value !== "object" || !("createdAt" in value) || typeof value.createdAt !== "string") return value;
+  const timestamp = Date.parse(value.createdAt);
+  if (!Number.isFinite(timestamp)) return value;
+  return { ...value, createdAt: new Date(timestamp).toISOString() };
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExercisePrescription, SessionSummary } from "@/types/contracts";
 import { makeSyntheticReference } from "@/lib/motion/synthetic-demo";
-import { validatePatientSessionSummary, validateReferenceForAssignment, validateReferenceForExercise } from "@/lib/services/movement-validation";
+import { normalizePersistedReference, validatePatientSessionSummary, validateReferenceForAssignment, validateReferenceForExercise } from "@/lib/services/movement-validation";
 
 const prescription: ExercisePrescription = {
   id: "9cb7b1cb-00d4-42f0-a418-1264cf797ed2",
@@ -48,6 +48,14 @@ describe("movement workflow validation", () => {
     expect(validateReferenceForAssignment(motion, "right").ok).toBe(false);
     expect(validateReferenceForAssignment({ ...motion, frames: [] }, "left").ok).toBe(false);
     expect(validateReferenceForExercise(motion, "79920c2b-86d5-428c-bbd0-352727f42b3b", "left", "a719352d-8ab9-49d0-84d4-43aa857ff841").ok).toBe(false);
+  });
+
+  it("accepts a stored reference timestamp serialized by PostgREST with a UTC offset", () => {
+    const motion = makeSyntheticReference("left");
+    const persisted = { ...motion, createdAt: motion.createdAt.replace("Z", "+00:00") };
+    expect(validateReferenceForExercise(persisted, "79920c2b-86d5-428c-bbd0-352727f42b3b", "left", "79920c2b-86d5-428c-bbd0-352727f42b3b").ok).toBe(false);
+    const normalized = normalizePersistedReference(persisted);
+    expect(validateReferenceForExercise(normalized, "79920c2b-86d5-428c-bbd0-352727f42b3b", "left", "79920c2b-86d5-428c-bbd0-352727f42b3b").ok).toBe(true);
   });
 
   it("preserves the hard prescribed maximum with the optional extra rule disabled", () => {

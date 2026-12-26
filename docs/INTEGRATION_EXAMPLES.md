@@ -18,6 +18,6 @@ import { LiveExerciseSession, MotionRecorder, ReferenceMotionPlayer } from "@/co
   onFeedback={recordCurrentFeedback} onError={showSessionError} />
 ```
 
-The session component does not compare live movement to the recorded reference. The current reference is a projected 2D skeletal playback only. No concrete `PatientCalibration` props contract, functional 3D twin, patient retargeting or target overlay is available yet; those remain unavailable in the patient UI.
+The patient route loads the prescription-linked reference and the patient’s saved `DigitalTwinProfile` through the authenticated SSR client and RLS. `TwinPreview` applies the profile to relative segment proportions and clamps reference poses to prescription limits. `LiveExerciseSession` uses phase-matched reference samples for the dotted target when calibration, reference and tracking are valid; without them, it omits the personalised overlay and preserves live assessment. It provides visual guidance only and does not calculate a numeric similarity score or clinical measurement.
 
 The movement engine accepts contract values and emits contract values. It must not import Supabase, auth types or database row types. The platform must not import MediaPipe or internal pose/biomechanics implementation modules.

@@ -13,7 +13,7 @@ export function AssignmentForm({ action, patients }: { action: (state: FormActio
   const [side, setSide] = useState<AffectedSide>("right");
   const [reference, setReference] = useState<ReferenceMotion | null>(null);
   const [captureError, setCaptureError] = useState<MovementIntegrationError | null>(null);
-  return <form action={formAction} className="workflow-form">
+  return <form action={formAction} className="workflow-form" aria-busy={pending}>
     {reference && <input type="hidden" name="referenceMotion" value={JSON.stringify(reference)} />}
     <fieldset className="form-group"><legend>Assignment</legend>
       <label className="workflow-field">Patient<select required name="patientId" defaultValue=""><option value="" disabled>Select a patient</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.displayName}{patient.affectedSide ? ` · ${patient.affectedSide}` : ""}</option>)}</select></label>
@@ -32,8 +32,9 @@ export function AssignmentForm({ action, patients }: { action: (state: FormActio
     </div><p className="muted-copy">The prescribed maximum is always monitored. The optional additional movement limit can set a lower threshold; the camera estimate is not a guaranteed physical cutoff.</p>
       <div className="rule-list">{[["torsoDeviationEnabled", "Monitor torso deviation"], ["elbowFlexionEnabled", "Monitor elbow flexion"], ["movementLimitEnabled", "Apply additional movement limit"], ["movementSpeedEnabled", "Monitor movement speed"]].map(([name, label]) => <label className="check-field" key={name}><input type="checkbox" name={name} defaultChecked />{label}</label>)}</div>
     </fieldset>
-    <aside className="platform-note"><strong>Review before assigning.</strong><span>The reference is a projected 2D skeletal demonstration. It is saved for therapist and patient viewing; live assessment does not compare movement against this reference.</span></aside>
+    <aside className="platform-note"><strong>Review before assigning.</strong><span>The saved 2D pose sequence is available to the patient. With a valid calibration, Kinora retargets it to relative proportions, aligns the live visual target by movement phase and clamps guidance to this prescription. It does not calculate a numeric similarity score or clinical measurement.</span></aside>
+    {pending && <p className="muted-copy" role="status" aria-live="polite">Saving the reference and assignment. If the service does not respond within 8 seconds, this form will keep the accepted reference available for retry.</p>}
     {state.message && <p className="form-message" role="alert">{state.message}</p>}
-    <button className="auth-submit" disabled={pending || !patients.length || !reference} type="submit">{pending ? "Saving reference and assignment…" : "Save reference and assign exercise"}</button>
+    <button className="auth-submit" aria-busy={pending} disabled={pending || !patients.length || !reference} type="submit">{pending ? "Saving reference and assignment…" : "Save reference and assign exercise"}</button>
   </form>;
 }

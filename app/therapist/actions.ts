@@ -6,6 +6,7 @@ import { getPlatformAccount } from "@/lib/supabase/account";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
 import { exerciseAssignmentInputSchema, prescriptionStatusInputSchema, therapistConcernReviewSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
 import { validateReferenceForAssignment } from "@/lib/services/movement-validation";
+import { AssignmentSaveTimeoutError, withAssignmentSaveTimeout } from "@/lib/services/assignment-timeout";
 
 export interface FormActionState {
   message: string;
@@ -92,9 +93,24 @@ export async function updatePatient(_previous: FormActionState, formData: FormDa
 }
 
 export async function createExerciseAndAssign(_previous: FormActionState, formData: FormData): Promise<FormActionState> {
+  try {
+    return await withAssignmentSaveTimeout(async (signal) => createExerciseAndAssignBeforeDeadline(formData, signal));
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
+    if (error instanceof AssignmentSaveTimeoutError) return {
+      message: "Saving took too long. Your accepted reference is still available on this page. Check your connection and retry; the same reference will not create a duplicate assignment.",
+    };
+    console.error("Kinora assignment request failed before completion.");
+    return { message: "Kinora could not complete this assignment. Your accepted reference is still available on this page; review the settings and retry." };
+  }
+}
+
+async function createExerciseAndAssignBeforeDeadline(formData: FormData, signal: AbortSignal): Promise<FormActionState> {
   const account = await getPlatformAccount();
+  if (signal.aborted) throw new AssignmentSaveTimeoutError();
   if (account.status !== "ready" || account.role !== "therapist") return { message: "Your therapist session could not be verified. Sign in again." };
   const supabase = await getServerSupabaseClient();
+  if (signal.aborted) throw new AssignmentSaveTimeoutError();
   if (!supabase) return { message: "Prescriptions are unavailable because the platform is not configured." };
 
   let untrustedReference: unknown;
@@ -147,18 +163,25 @@ export async function createExerciseAndAssign(_previous: FormActionState, formDa
       p_affected_side: parsed.data.affectedSide,
       p_constraints: parsed.data.constraints,
       p_reference: referenceCheck.motion,
-    });
-    if (error || !data?.length) return { message: error?.code === "23505"
-      ? "This accepted reference has already been used. Restore the existing assignment or record a new reference."
-      : "Kinora could not save this exercise and assignment. Review the settings and try again." };
+    }).abortSignal(signal);
+    if (signal.aborted) throw new AssignmentSaveTimeoutError();
+    if (error) {
+      console.error("Kinora assignment RPC failed.", { code: error.code || "unknown" });
+      if (error.code === "23505") return { message: "This reference is already assigned. Return to the patient record to check the saved assignment, or record a new reference." };
+      if (error.code === "42501") return { message: "Your therapist session or patient assignment changed. Refresh this page and confirm the patient before trying again." };
+      return { message: "Kinora could not save this exercise and assignment. Your accepted reference is still available on this page; review the settings and retry." };
+    }
+    if (!data?.length) return { message: "Kinora did not confirm the assignment. Your accepted reference is still available on this page; retry to check the same reference safely." };
     const assignment = data[0] as { exercise_id: string; prescription_id: string };
 
+    if (signal.aborted) throw new AssignmentSaveTimeoutError();
     revalidatePath("/therapist");
     revalidatePath("/therapist/exercises");
     revalidatePath(`/therapist/patients/${parsed.data.patientId}`);
     revalidatePath("/patient");
     redirect(`/therapist/patients/${parsed.data.patientId}?assignment=${assignment.prescription_id}`);
   } catch (error) {
+    if (signal.aborted) throw new AssignmentSaveTimeoutError();
     if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
     return { message: "Kinora could not save this prescription. Check your connection and try again." };
   }

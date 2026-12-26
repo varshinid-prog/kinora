@@ -2,7 +2,7 @@ import "server-only";
 
 import { exerciseConstraintsSchema, type AffectedSide, type CompensationEvent, type DigitalTwinProfile, type ExerciseConstraints, type ExercisePrescription, type ExerciseType, type FeedbackEvent, type ReferenceMotion, type SessionSummary } from "@/types/contracts";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
-import { compensationEventSchema, feedbackEventSchema, validateReferenceForExercise, validateSupportedAbductionConstraints } from "@/lib/services/movement-validation";
+import { compensationEventSchema, feedbackEventSchema, normalizePersistedReference, validateReferenceForExercise, validateSupportedAbductionConstraints } from "@/lib/services/movement-validation";
 import { parseDigitalTwinProfile } from "@/lib/services/digital-twin-profile";
 
 export type WorkflowError = "unconfigured" | "unavailable" | "not-found" | "invalid";
@@ -409,8 +409,8 @@ export async function getTherapistPatientDetail(therapistId: string, patientId: 
       const motion = item.reference_motion_id ? referenceMotions.get(item.reference_motion_id) : null;
       const exercise = mapped.exercise;
       if (motion && exercise) {
-        const checked = validateReferenceForExercise({ id: motion.id, exerciseType: exercise.exerciseType, affectedSide: exercise.affectedSide,
-          frames: motion.frames, durationMs: motion.duration_ms, createdAt: motion.created_at, schemaVersion: motion.schema_version },
+        const checked = validateReferenceForExercise(normalizePersistedReference({ id: motion.id, exerciseType: exercise.exerciseType, affectedSide: exercise.affectedSide,
+          frames: motion.frames, durationMs: motion.duration_ms, createdAt: motion.created_at, schemaVersion: motion.schema_version }),
         exercise.id, exercise.affectedSide, motion.exercise_id);
         if (checked.ok) mapped.referenceMotion = checked.motion;
       }
@@ -521,12 +521,16 @@ export async function getPatientPrescriptionContext(profileId: string, prescript
     if (patientError) return { ok: false, error: "unavailable" };
     if (!patientData) return { ok: false, error: "not-found" };
     const { data, error } = await supabase.from("prescriptions")
-      .select("id, patient_id, exercise_id, approved_by, status, constraints, patient_instructions, reference_motion_id, created_at, exercises!inner(id, title, instructions, exercise_type, affected_side, camera_view, approved_at, created_at, constraints)")
+      .select("id, patient_id, exercise_id, approved_by, status, constraints, patient_instructions, reference_motion_id, created_at")
       .eq("id", prescriptionId).eq("patient_id", patientData.id).eq("status", "active").maybeSingle();
     if (error) return { ok: false, error: "unavailable" };
     if (!data) return { ok: false, error: "not-found" };
-    const row = data as DatabasePrescription & { approved_by: string; exercises: DatabaseExercise | DatabaseExercise[] };
-    const exerciseRow = Array.isArray(row.exercises) ? row.exercises[0] : row.exercises;
+    const row = data as DatabasePrescription & { approved_by: string };
+    const { data: exerciseData, error: exerciseError } = await supabase.from("exercises")
+      .select("id, title, instructions, exercise_type, affected_side, camera_view, approved_at, created_at, constraints")
+      .eq("id", row.exercise_id).maybeSingle();
+    if (exerciseError) return { ok: false, error: "unavailable" };
+    const exerciseRow = exerciseData as DatabaseExercise | null;
     const constraints = parseConstraints(row.constraints);
     if (!exerciseRow || !constraints || !exerciseRow.approved_at || exerciseRow.exercise_type !== "shoulder_abduction" || exerciseRow.camera_view !== "front") return { ok: false, error: "invalid" };
     if (!validateSupportedAbductionConstraints(constraints).ok) return { ok: false, error: "invalid" };
@@ -535,8 +539,9 @@ export async function getPatientPrescriptionContext(profileId: string, prescript
       const { data: motionData, error: motionError } = await supabase.from("reference_motions").select("id, exercise_id, frames, duration_ms, schema_version, created_at").eq("id", row.reference_motion_id).eq("exercise_id", row.exercise_id).maybeSingle();
       if (motionError) return { ok: false, error: "unavailable" };
       if (!motionData) return { ok: false, error: "invalid" };
-      const validated = validateReferenceForExercise({ id: motionData.id, exerciseType: exerciseRow.exercise_type, affectedSide: exerciseRow.affected_side,
+      const validated = validateReferenceForExercise(normalizePersistedReference({ id: motionData.id, exerciseType: exerciseRow.exercise_type, affectedSide: exerciseRow.affected_side,
         frames: motionData.frames, durationMs: motionData.duration_ms, createdAt: motionData.created_at, schemaVersion: motionData.schema_version },
+      ),
       exerciseRow.id, exerciseRow.affected_side, motionData.exercise_id);
       if (!validated.ok) return { ok: false, error: "invalid" };
       referenceMotion = validated.motion;

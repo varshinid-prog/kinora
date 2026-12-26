@@ -29,7 +29,7 @@ The host supplies a validated, clinician-approved front-view shoulder-abduction 
 - `achievedTarget`, `withinPrescribedLimits` (observed hard ROM compliance) and compensation observations remain separate. `trackingQuality` is the ready fraction of received assessment frames/interruption observations (manual pause time excluded), not clinical accuracy. Feedback is deduplicated/cooldown-limited, with limit/tracking/discomfort taking priority. Discomfort stops camera and coaching immediately and reports the patient's explicit flag, with clinician contact guidance.
 - `/dev/movement` uses a clearly labelled fictional configurable plan and displays the exact session JSON in memory. It is not a patient portal and does not save anything.
 
-**Integration pending:** Developer 2 can use this component once branches are reviewed/integrated, with existing shared types unchanged. Reference capture is now available below. Patient-specific digital twin and reference comparison remain deferred.
+The platform consumes these components through the shared contracts. Therapist reference capture is persisted with its exercise and prescription. The patient workspace can use the saved reference with valid calibration to retarget relative proportions and provide phase-aligned visual guidance within prescribed limits; it does not compute a numeric similarity score. The projected 2D reference is not a calibrated AR view or clinical measurement.
 
 ## Reference capture and playback (Milestone 3)
 
