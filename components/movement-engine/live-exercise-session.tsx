@@ -68,12 +68,12 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
         previous.current = next;
         setAssessment(next);
       }
-      tracker.current?.stop();
+      tracker.current?.stop("pagehide");
     };
     window.addEventListener("pagehide", handlePageHide);
     return () => {
       window.removeEventListener("pagehide", handlePageHide);
-      tracker.current?.dispose();
+      tracker.current?.dispose("component-unmount");
       tracker.current = null;
     };
   }, []);
@@ -102,7 +102,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
     if (!engine || finished.current) return;
     finished.current = true;
     paused.current = true;
-    tracker.current?.stop();
+    tracker.current?.stop(stoppedByPatient ? "session-ended-by-patient" : "session-completed");
     const result = engine.finish(new Date().toISOString(), elapsed(), stoppedByPatient, discomfort);
     publish(engine.current, true);
     setSummary(result);
@@ -177,7 +177,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
     if (!session.current || finished.current) return;
     paused.current = true;
     publish(session.current.pause(elapsed()), true);
-    tracker.current?.stop();
+    tracker.current?.stop("session-paused");
   }
 
   const status = summary ? "Session ended" : error ? error.code === "model_load_failed" ? "Pose model unavailable" : "Camera / assessment unavailable"

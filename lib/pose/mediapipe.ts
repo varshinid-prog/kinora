@@ -1,6 +1,7 @@
 import type { PoseEstimator } from "./estimator";
 import { makePoseFrame } from "./landmarks";
 import { getMediaPipeWasmBaseUrl, MEDIAPIPE_MODEL_ASSET_PATH } from "./mediapipe-assets";
+import { withKnownTFLiteInfoFiltered } from "./media-pipeline-diagnostics";
 
 /** Called only in the browser, after a user requests the live tracker. */
 export async function createMediaPipeEstimator(): Promise<PoseEstimator> {
@@ -17,7 +18,7 @@ export async function createMediaPipeEstimator(): Promise<PoseEstimator> {
   });
   return {
     detect(video, timestampMs) {
-      const result = model.detectForVideo(video, timestampMs);
+      const result = withKnownTFLiteInfoFiltered(() => model.detectForVideo(video, timestampMs));
       return makePoseFrame(result.landmarks[0] ?? [], result.worldLandmarks[0], timestampMs);
     },
     close() { model.close(); },

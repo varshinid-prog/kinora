@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PoseEstimator } from "@/lib/pose/estimator";
 import { LiveTracker, type TrackerDependencies } from "@/lib/pose/live-tracker";
+import { CALIBRATION_MIN_FRAMES, ProportionCalibrator } from "@/lib/twin/calibration";
+import type { PoseFrame } from "@/types/contracts";
 import { syntheticPose } from "./fixtures";
 
 class FakeTrack extends EventTarget {
@@ -16,6 +18,14 @@ class FakeVideo extends EventTarget {
   readyState = 2;
   play = vi.fn(async () => undefined);
   pause = vi.fn();
+}
+
+function neutralFrame(timestampMs: number): PoseFrame {
+  const points = [
+    ["left_shoulder", .44, .30], ["right_shoulder", .56, .30], ["left_hip", .46, .55], ["right_hip", .54, .55],
+    ["left_elbow", .42, .43], ["right_elbow", .58, .43], ["left_wrist", .40, .55], ["right_wrist", .60, .55],
+  ] as const;
+  return { timestampMs, mirroredForDisplay: true, imageLandmarks: points.map(([name, x, y]) => ({ name, x, y, visibility: .95, presence: .95 })) };
 }
 
 function deferred<T>() {
@@ -46,6 +56,8 @@ function harness() {
   const onSnapshot = vi.fn();
   const onFrame = vi.fn();
   const onError = vi.fn();
+  const diagnostic = vi.fn();
+  deps.diagnostic = diagnostic;
   const controller = new LiveTracker(video as unknown as HTMLVideoElement, deps, { onSnapshot, onFrame, onError });
   function step(ms: number, freshFrame = true) {
     now += ms;
@@ -54,7 +66,7 @@ function harness() {
     queue.clear();
     callbacks.forEach((callback) => callback(now));
   }
-  return { track, stream, video, estimator, deps, queue, onSnapshot, onFrame, onError, controller, step };
+  return { track, stream, video, estimator, deps, diagnostic, queue, onSnapshot, onFrame, onError, controller, step };
 }
 
 describe("LiveTracker lifecycle", () => {
@@ -164,6 +176,52 @@ describe("LiveTracker lifecycle", () => {
     expect(h.track.stop).toHaveBeenCalledTimes(1);
     expect(h.estimator.close).toHaveBeenCalledTimes(1);
     expect(h.queue.size).toBe(0);
+  });
+
+  it("cancels asynchronous video startup without loading the model or leaking the stream", async () => {
+    const h = harness();
+    const pendingPlay = deferred<undefined>();
+    h.video.play.mockReturnValueOnce(pendingPlay.promise);
+    const startup = h.controller.start();
+    await vi.waitFor(() => expect(h.video.srcObject).toBe(h.stream));
+    h.controller.stop("calibration-cancelled");
+    pendingPlay.resolve(undefined);
+    await startup;
+    expect(h.deps.loadEstimator).not.toHaveBeenCalled();
+    expect(h.track.stop).toHaveBeenCalledTimes(1);
+    expect(h.video.srcObject).toBeNull();
+    expect(h.video.pause).toHaveBeenCalledTimes(1);
+    expect(h.diagnostic).toHaveBeenCalledWith("cleanup", expect.objectContaining({ reason: "calibration-cancelled", streamAttached: true, hasEstimator: false }));
+  });
+
+  it("diagnoses first frame, first pose and the explicit teardown caller", async () => {
+    const h = harness();
+    await h.controller.start();
+    h.step(50);
+    expect(h.diagnostic).toHaveBeenCalledWith("first-video-frame", expect.objectContaining({ width: 640, height: 480 }));
+    expect(h.diagnostic).toHaveBeenCalledWith("first-pose", expect.objectContaining({ landmarkCount: expect.any(Number) }));
+    h.controller.stop("calibration-saved");
+    expect(h.diagnostic).toHaveBeenCalledWith("cleanup", expect.objectContaining({ reason: "calibration-saved", hasEstimator: true }));
+  });
+
+  it("keeps the live stream and graph active when stable calibration samples become reviewable", async () => {
+    const h = harness();
+    vi.mocked(h.estimator.detect).mockImplementation((_, timestamp) => neutralFrame(timestamp));
+    const calibrator = new ProportionCalibrator("4a634bdc-c364-463d-bc7d-df26624fa13d");
+    let draftReady = false;
+    h.onFrame.mockImplementation((frame, width, height) => {
+      if (!frame || draftReady) return;
+      calibrator.add(frame, width, height);
+      if (calibrator.result().ok) draftReady = true;
+    });
+    await h.controller.start();
+    for (let sample = 0; sample < CALIBRATION_MIN_FRAMES && !draftReady; sample++) h.step(100);
+    expect(draftReady).toBe(true);
+    expect(h.video.srcObject).toBe(h.stream);
+    expect(h.track.readyState).toBe("live");
+    expect(h.estimator.close).not.toHaveBeenCalled();
+    expect(h.queue.size).toBe(1);
+    h.controller.stop("calibration-saved");
   });
 
   it("releases model and stream on camera disconnection", async () => {

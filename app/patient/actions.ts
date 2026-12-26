@@ -30,13 +30,13 @@ export async function savePatientCalibration(value: unknown): Promise<{ ok: true
     const { data, error } = await supabase.from("digital_twins").upsert({ patient_id: patient.data.id,
       proportions: validated.proportions, calibrated_at: validated.calibratedAt, schema_version: validated.schemaVersion },
     { onConflict: "patient_id" }).select("patient_id, calibrated_at").maybeSingle();
-    if (error || !data || data.patient_id !== patient.data.id) return { ok: false, message: "Kinora could not save calibration. Your camera has stopped; retry when your connection is available." };
+    if (error || !data || data.patient_id !== patient.data.id) return { ok: false, message: "Kinora could not save calibration. Your pose draft remains on this page; retry when your connection is available." };
     revalidatePath("/patient");
     revalidatePath(`/therapist/patients/${patient.data.id}`);
     revalidatePath("/therapist");
     return { ok: true, calibratedAt: data.calibrated_at };
   } catch {
-    return { ok: false, message: "Kinora could not save calibration. Your camera has stopped; retry when your connection is available." };
+    return { ok: false, message: "Kinora could not save calibration. Your pose draft remains on this page; retry when your connection is available." };
   }
 }
 

@@ -25,6 +25,7 @@ export interface TrackerDependencies {
   requestFrame(callback: FrameRequestCallback): number;
   cancelFrame(id: number): void;
   now(): number;
+  diagnostic?(event: string, details: Readonly<Record<string, string | number | boolean | null>>): void;
 }
 
 export interface TrackerCallbacks {
@@ -39,6 +40,8 @@ interface ActiveRun {
   animationId?: number;
   removeListeners?: () => void;
 }
+
+type DiagnosticDetails = Readonly<Record<string, string | number | boolean | null>>;
 
 function stopStream(stream: MediaStream): void {
   for (const track of stream.getTracks()) track.stop();
@@ -65,36 +68,49 @@ export class LiveTracker {
 
   async start(): Promise<void> {
     if (this.active || this.disposed) return;
+    this.trace("startup-requested", { readyState: this.video.readyState });
     const run: ActiveRun = {};
     this.active = run;
     this.callbacks.onSnapshot({ ...INITIAL_SNAPSHOT, stage: "requesting-camera" });
     let stage: TrackerStage = "requesting-camera";
     try {
+      this.trace("camera-requested", {});
       const stream = await this.deps.getCamera();
-      if (this.active !== run) { stopStream(stream); return; }
+      if (this.active !== run) { this.trace("late-camera-stream-released", {}); stopStream(stream); return; }
       run.stream = stream;
       const tracks = stream.getVideoTracks();
+      this.trace("camera-stream-acquired", { videoTracks: tracks.length, liveTracks: tracks.filter((track) => track.readyState === "live").length });
       if (tracks.length === 0 || !tracks.some((track) => track.readyState === "live")) {
         throw new Error("No active video track");
       }
       const handleDisconnect = () => this.fail(run, {
         code: "camera_unavailable", message: "The camera disconnected. Reconnect it and retry.", recoverable: true,
       });
+      const handleMetadata = () => this.trace("video-metadata-loaded", { readyState: this.video.readyState, width: this.video.videoWidth, height: this.video.videoHeight });
+      const handleLoadedData = () => this.trace("video-loaded-data", { readyState: this.video.readyState, width: this.video.videoWidth, height: this.video.videoHeight });
       for (const track of tracks) track.addEventListener("ended", handleDisconnect);
       this.video.addEventListener("error", handleDisconnect);
+      this.video.addEventListener("loadedmetadata", handleMetadata);
+      this.video.addEventListener("loadeddata", handleLoadedData);
       run.removeListeners = () => {
         for (const track of tracks) track.removeEventListener("ended", handleDisconnect);
         this.video.removeEventListener("error", handleDisconnect);
+        this.video.removeEventListener("loadedmetadata", handleMetadata);
+        this.video.removeEventListener("loadeddata", handleLoadedData);
       };
       this.video.srcObject = stream;
+      this.trace("video-stream-attached", { readyState: this.video.readyState, width: this.video.videoWidth, height: this.video.videoHeight });
       await this.video.play();
-      if (this.active !== run) return;
+      this.trace("video-play-resolved", { readyState: this.video.readyState, width: this.video.videoWidth, height: this.video.videoHeight });
+      if (this.active !== run) { this.trace("startup-cancelled-during-video-play", {}); return; }
 
       stage = "loading-model";
       this.callbacks.onSnapshot({ ...INITIAL_SNAPSHOT, stage });
+      this.trace("model-initialization-started", {});
       const estimator = await this.deps.loadEstimator();
-      if (this.active !== run) { estimator.close(); return; }
+      if (this.active !== run) { this.trace("late-model-instance-closed", {}); estimator.close(); return; }
       run.estimator = estimator;
+      this.trace("model-initialization-complete", {});
       this.callbacks.onSnapshot({ ...INITIAL_SNAPSHOT, stage: "running" });
       this.startLoop(run, estimator);
     } catch (cause) {
@@ -107,23 +123,26 @@ export class LiveTracker {
     }
   }
 
-  stop(): void {
-    this.release();
+  stop(reason = "user-stop"): void {
+    this.release(reason);
     if (!this.disposed) {
       this.callbacks.onFrame(null, 0, 0);
       this.callbacks.onSnapshot(INITIAL_SNAPSHOT);
     }
   }
 
-  dispose(): void {
+  dispose(reason = "component-unmount"): void {
     this.disposed = true;
-    this.release();
+    this.release(reason);
   }
 
-  private release(): void {
+  private release(reason: string): void {
     const run = this.active;
     this.active = undefined; // Invalidate asynchronous permission/model promises before cleanup.
     if (!run) return;
+    const tracks = run.stream?.getTracks() ?? [];
+    this.trace("cleanup", { reason, streamAttached: this.video.srcObject === run.stream, tracks: tracks.length,
+      liveTracks: tracks.filter((track) => track.readyState === "live").length, hasEstimator: !!run.estimator, hasAnimation: run.animationId !== undefined });
     if (run.animationId !== undefined) this.deps.cancelFrame(run.animationId);
     run.removeListeners?.();
     if (run.stream) stopStream(run.stream);
@@ -137,7 +156,8 @@ export class LiveTracker {
 
   private fail(run: ActiveRun, error: MovementIntegrationError): void {
     if (this.active !== run) return;
-    this.release();
+    this.trace("failure", { code: error.code });
+    this.release(`failure:${error.code}`);
     this.callbacks.onFrame(null, 0, 0);
     this.callbacks.onSnapshot({ ...INITIAL_SNAPSHOT, stage: "error", error });
     this.callbacks.onError?.(error);
@@ -153,6 +173,8 @@ export class LiveTracker {
     let previousStatus: TrackingAssessment["status"] = "lost";
     let frameTimes: number[] = [];
     let stalled = false;
+    let loggedFirstVideoFrame = false;
+    let loggedFirstPose = false;
 
     const publish = (snapshot: TrackerSnapshot, now: number) => {
       if (snapshot.tracking.status !== previousStatus || now - lastPublished >= 200) {
@@ -168,11 +190,19 @@ export class LiveTracker {
       const { videoWidth: width, videoHeight: height, currentTime, readyState } = this.video;
       try {
         if (readyState >= 2 && width > 0 && height > 0 && currentTime !== lastVideoTime && now - lastInferenceAt >= 40) {
+          if (!loggedFirstVideoFrame) {
+            loggedFirstVideoFrame = true;
+            this.trace("first-video-frame", { readyState, width, height });
+          }
           lastVideoTime = currentTime;
           lastInferenceAt = now;
           lastFrameAt = now;
           stalled = false;
           const frame = smoother.push(estimator.detect(this.video, Math.max(0, now - startedAt)));
+          if (!loggedFirstPose && frame.imageLandmarks.length > 0) {
+            loggedFirstPose = true;
+            this.trace("first-pose", { landmarkCount: frame.imageLandmarks.length });
+          }
           let tracking = assessShoulderTracking(frame);
           let leftDegrees: number | null = null;
           let rightDegrees: number | null = null;
@@ -214,5 +244,10 @@ export class LiveTracker {
     };
 
     run.animationId = this.deps.requestFrame(tick);
+  }
+
+  private trace(event: string, details: DiagnosticDetails): void {
+    this.deps.diagnostic?.(event, details);
+    if (process.env.NODE_ENV === "development") console.debug("[Kinora tracker]", event, details);
   }
 }

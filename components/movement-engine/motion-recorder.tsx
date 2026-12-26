@@ -46,9 +46,9 @@ function RecorderInstance({ exerciseType, affectedSide, onRecordingComplete, onE
     }
   }, [supported]);
   useEffect(() => {
-    const hide = () => { recorder.current = null; setCapture(null); tracker.current?.stop(); };
+    const hide = () => { recorder.current = null; setCapture(null); tracker.current?.stop("pagehide"); };
     window.addEventListener("pagehide", hide);
-    return () => { window.removeEventListener("pagehide", hide); tracker.current?.dispose(); tracker.current = null; recorder.current = null; };
+    return () => { window.removeEventListener("pagehide", hide); tracker.current?.dispose("component-unmount"); tracker.current = null; recorder.current = null; };
   }, []);
 
   function report(problem: MovementIntegrationError) {
@@ -77,8 +77,8 @@ function RecorderInstance({ exerciseType, affectedSide, onRecordingComplete, onE
           setDraft(current.motion);
           // The camera video will unmount while reviewing. Release the old tracker
           // before allowing another attempt on a new video element.
-          tracker.current?.stop();
-          tracker.current?.dispose();
+          tracker.current?.stop("reference-capture-complete");
+          tracker.current?.dispose("reference-capture-complete");
           tracker.current = null;
         }
       },
@@ -104,7 +104,7 @@ function RecorderInstance({ exerciseType, affectedSide, onRecordingComplete, onE
   }
 
   function cancelCapture() { recorder.current = null; setCapture(null); }
-  function stopCamera() { cancelCapture(); tracker.current?.stop(); }
+  function stopCamera() { cancelCapture(); tracker.current?.stop("reference-camera-stopped"); }
   function resetDraft() {
     if (deliveryPending.current) return;
     setDraft(null); setCapture(null); setAccepted(false); setError(null);

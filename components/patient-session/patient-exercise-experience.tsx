@@ -31,7 +31,6 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
     const result = await savePatientCalibration(next);
     if (!result.ok) throw new Error(result.message);
     setProfile({ ...next, calibratedAt: result.calibratedAt });
-    setShowCalibration(false);
     setCalibrationMessage("Calibration saved. Your personalized movement model is ready now and will remain available after you sign in again.");
   }, []);
 
@@ -60,7 +59,7 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
       <div className={styles.modeHeading}><div><p className="eyebrow">PRACTICE · NOT SAVED</p><h2>Try the movement with guidance</h2><p>Your practice observations stay on this device for this view and do not appear in session history or progress.</p></div>
         <div className={styles.viewToggle} role="group" aria-label="Practice display layout"><button type="button" aria-pressed={practiceView === "side-by-side"} onClick={() => setPracticeView("side-by-side")}>Side by side</button><button type="button" aria-pressed={practiceView === "overlay"} onClick={() => setPracticeView("overlay")}>Combined overlay</button></div>
       </div>
-      {!profile && <div className={styles.calibrationNotice} role="status"><p>Live camera practice and the 2D reference remain available. Calibrate to add a patient-proportioned phase-matched target.</p><button type="button" className={styles.calibrateButton} onClick={() => setShowCalibration(true)}>Calibrate your body</button></div>}
+      {!profile && <div className={styles.calibrationNotice} role="status"><p>Live camera practice and the 2D reference remain available. Calibrate to add a patient-proportioned phase-matched target.</p><button type="button" className={styles.calibrateButton} disabled={sessionActive} onClick={() => setShowCalibration(true)}>Calibrate your body</button></div>}
       <FullscreenRegion label="Patient practice camera and therapist reference" className={styles.liveFullscreen}>
         <div className={practiceView === "side-by-side" || !profile ? styles.liveComparison : styles.liveSingle}>
           {(practiceView === "side-by-side" || !profile) && referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · Anatomical {referenceMotion.affectedSide}</h3><ReferenceMotionPlayer motion={referenceMotion}/></div>}
@@ -73,7 +72,7 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
     </section>}
     {modePersistsSession(mode) && <section className={styles.modePanel} aria-label="Assessed exercise session">
       <div className={styles.modeHeading}><div><p className="eyebrow">ASSESSED SESSION</p><h2>Follow your prescribed plan</h2><p>Rule-based movement observations are distinct from the visual therapist reference. No similarity score is calculated.</p></div></div>
-      {!profile && <div className={styles.calibrationNotice} role="status"><p>Assessment works without calibration. The personalized target overlay is not available until calibration is saved.</p><button type="button" className={styles.calibrateButton} onClick={() => { setMode("learn"); setShowCalibration(true); }}>Calibrate your body</button></div>}
+      {!profile && <div className={styles.calibrationNotice} role="status"><p>Assessment works without calibration. The personalized target overlay is not available until calibration is saved.</p><button type="button" className={styles.calibrateButton} disabled={sessionActive} onClick={() => { setMode("learn"); setShowCalibration(true); }}>Calibrate your body</button></div>}
       <FullscreenRegion label="Assessed exercise and movement reference" className={styles.liveFullscreen}>
         <div className={styles.liveComparison}>
           {referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · visual guidance only</h3><ReferenceMotionPlayer motion={referenceMotion}/></div>}
