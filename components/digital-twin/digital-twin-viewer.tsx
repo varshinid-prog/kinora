@@ -10,7 +10,7 @@ import { playbackPosition, type PlaybackClock } from "@/lib/motion/playback-cloc
 import { FullscreenRegion } from "@/components/ui/fullscreen-region";
 import styles from "./digital-twin-viewer.module.css";
 
-type View = "front" | "quarter" | "side";
+type View = "front" | "side";
 interface SynchronizedPlayback { clock: PlaybackClock; playing: boolean; positionMs: number; onPlaybackEnd: () => void }
 interface Bone { mesh: THREE.Mesh; radius: number }
 interface Rig { group: THREE.Group; leftUpper: Bone; leftForearm: Bone; rightUpper: Bone; rightForearm: Bone; leftShoulder: THREE.Mesh; rightShoulder: THREE.Mesh; leftElbow: THREE.Mesh; rightElbow: THREE.Mesh; leftWrist: THREE.Mesh; rightWrist: THREE.Mesh; profileScale: number }
@@ -25,14 +25,14 @@ function joint(material: THREE.Material, radius: number): THREE.Mesh {
 }
 
 function bone(material: THREE.Material, radius: number): Bone {
-  return { mesh: new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 12), material), radius };
+  return { mesh: new THREE.Mesh(new THREE.CapsuleGeometry(radius, 1, 3, 12), material), radius };
 }
 
 function placeBone(target: Bone, from: THREE.Vector3, to: THREE.Vector3): void {
   const direction = new THREE.Vector3().subVectors(to, from);
   target.mesh.position.copy(from).add(to).multiplyScalar(.5);
   target.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
-  target.mesh.scale.set(1, direction.length(), 1);
+  target.mesh.scale.set(1, direction.length() / (1 + target.radius * 2), 1);
 }
 
 function placeArm(arm: RetargetedArm | undefined, rootY: number, scale: number, upper: Bone, forearm: Bone,
@@ -100,28 +100,39 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
     try {
       localRenderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "low-power" });
       localRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      localRenderer.setClearColor(0xf6f5f0, 1);
+      localRenderer.setClearColor(0x173734, 1);
       localRenderer.outputColorSpace = THREE.SRGBColorSpace;
       localScene = new THREE.Scene();
-      localScene.background = new THREE.Color(0xf6f5f0);
+      localScene.background = new THREE.Color(0x173734);
       localCamera = new THREE.PerspectiveCamera(32, 4 / 3, 0.1, 20);
-      localCamera.position.set(view === "side" ? 2.8 : view === "quarter" ? 1.6 : 0, 1.1, view === "side" ? 0 : 3.8);
+      localCamera.position.set(0, 1.02, 3.15);
       localCamera.lookAt(0, 0.65, 0);
-      localScene.add(new THREE.HemisphereLight(0xffffff, 0x9bb0a9, 2));
-      const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(-2, 3, 4); localScene.add(key);
+      localScene.add(new THREE.HemisphereLight(0xe9f3ed, 0x15352f, 1.65));
+      const key = new THREE.DirectionalLight(0xfffdf5, 1.1); key.position.set(-2, 3, 4); localScene.add(key);
       const proportions = validatedProfile.proportions;
       const dimensions = { shoulderWidth: proportions.shoulderWidthRatio / proportions.torsoLengthRatio * 1.05 };
       const scale = 1.05;
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(dimensions.shoulderWidth * .23, dimensions.shoulderWidth * .2, 1.05, 20), new THREE.MeshStandardMaterial({ color: 0x47635d, roughness: .86 }));
-      torso.position.y = .28;
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(.065, .075, .12, 12), new THREE.MeshStandardMaterial({ color: 0xd4b7a0, roughness: .9 })); neck.position.y = .88;
-      const head = joint(new THREE.MeshStandardMaterial({ color: 0xd4b7a0, roughness: .9 }), .13); head.position.y = 1.08;
-      const shoulderMaterial = new THREE.MeshStandardMaterial({ color: 0x176c61, roughness: .76 });
-      const targetMaterial = new THREE.MeshStandardMaterial({ color: 0x9a562d, roughness: .78 });
+      const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0xdcebe5, roughness: .82, metalness: 0 });
+      const jointMaterial = new THREE.MeshStandardMaterial({ color: 0xb9d0c5, roughness: .76, metalness: 0 });
+      const torsoGeometry = new THREE.LatheGeometry([
+        new THREE.Vector2(0, -.25), new THREE.Vector2(.19, -.25), new THREE.Vector2(.22, -.17),
+        new THREE.Vector2(.20, -.03), new THREE.Vector2(.22, .12), new THREE.Vector2(.27, .30), new THREE.Vector2(.28, .43),
+        new THREE.Vector2(.24, .53), new THREE.Vector2(.12, .57), new THREE.Vector2(0, .57),
+      ], 20);
+      const torso = new THREE.Mesh(torsoGeometry, bodyMaterial);
+      torso.position.y = .25;
+      torso.scale.set(Math.max(.72, dimensions.shoulderWidth / .56), .96, .7);
+      const shoulderBridge = joint(bodyMaterial, 1);
+      shoulderBridge.scale.set(Math.max(.25, dimensions.shoulderWidth * .55), .14, .105);
+      shoulderBridge.position.set(0, .79, 0);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(.062, .072, .13, 16), bodyMaterial); neck.position.y = .88;
+      const head = joint(bodyMaterial, .13); head.scale.set(.86, 1.08, .82); head.position.y = 1.08;
+      const shoulderMaterial = bodyMaterial;
+      const targetMaterial = jointMaterial;
       localRig = { group: new THREE.Group(), leftUpper: bone(shoulderMaterial, .048), leftForearm: bone(shoulderMaterial, .04),
         rightUpper: bone(shoulderMaterial, .048), rightForearm: bone(shoulderMaterial, .04), leftShoulder: joint(shoulderMaterial, .065), rightShoulder: joint(shoulderMaterial, .065),
         leftElbow: joint(targetMaterial, .052), rightElbow: joint(targetMaterial, .052), leftWrist: joint(targetMaterial, .04), rightWrist: joint(targetMaterial, .04), profileScale: scale };
-      localRig.group.add(torso, neck, head, localRig.leftUpper.mesh, localRig.leftForearm.mesh, localRig.rightUpper.mesh, localRig.rightForearm.mesh,
+      localRig.group.add(torso, shoulderBridge, neck, head, localRig.leftUpper.mesh, localRig.leftForearm.mesh, localRig.rightUpper.mesh, localRig.rightForearm.mesh,
         localRig.leftShoulder, localRig.rightShoulder, localRig.leftElbow, localRig.rightElbow, localRig.leftWrist, localRig.rightWrist);
       localScene.add(localRig.group);
       hostNode.replaceChildren(localRenderer.domElement);
@@ -131,6 +142,11 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
       const initial = targets[0]?.pose ?? makeTargetPose(validatedProfile, "bilateral", 0, constraints);
       currentPose.current = initial;
       renderRig(localRig, initial, localRenderer, localScene, localCamera);
+      if (process.env.NODE_ENV === "development") console.debug("[Kinora twin] WebGL resources", {
+        geometries: localRenderer.info.memory.geometries,
+        textures: localRenderer.info.memory.textures,
+        drawCalls: localRenderer.info.render.calls,
+      });
       const resize = () => {
         if (!renderer.current || !camera.current) return;
         const width = Math.max(1, hostNode.clientWidth); const height = Math.max(1, hostNode.clientHeight);
@@ -143,6 +159,11 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
       try { callbacks.current.onReady?.(); } catch { /* host callbacks must not interrupt viewer setup */ }
       readyFrame.current = requestAnimationFrame(() => { if (hostNode.isConnected) { setReady(true); setProblem(""); } });
       return () => {
+        if (process.env.NODE_ENV === "development") console.debug("[Kinora twin] WebGL cleanup", {
+          geometries: localRenderer.info.memory.geometries,
+          textures: localRenderer.info.memory.textures,
+          drawCalls: localRenderer.info.render.calls,
+        });
         observer.disconnect(); localRenderer.domElement.removeEventListener("webglcontextlost", onContextLost); cancelAnimationFrame(animation.current);
         if (readyFrame.current !== null) cancelAnimationFrame(readyFrame.current);
         localScene.traverse((object) => {
@@ -158,7 +179,16 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
       notifyError(callbacks.current.onError, failure);
       return;
     }
-  }, [validatedProfile, targets, view, constraints, retryKey]);
+  }, [validatedProfile, targets, constraints, retryKey]);
+
+  useEffect(() => {
+    if (!ready || !camera.current || !renderer.current || !scene.current || !rig.current) return;
+    const activeCamera = camera.current;
+    activeCamera.position.set(view === "side" ? 3.05 : 0, 1.02, view === "side" ? 0 : 3.15);
+    activeCamera.lookAt(0, .65, 0);
+    activeCamera.updateProjectionMatrix();
+    if (currentPose.current) renderRig(rig.current, currentPose.current, renderer.current, scene.current, activeCamera);
+  }, [view, ready]);
 
   useEffect(() => {
     cancelAnimationFrame(animation.current);
@@ -203,8 +233,11 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
   if (!validatedProfile) return <p className={styles.fallback} role="status">A valid patient calibration is required for the proportional 3D preview. The live 2D movement assessment can still be used.</p>;
   const viewer = <section className={styles.viewer} aria-label="Patient-specific proportional movement preview">
     <div className={styles.toolbar}>
-      <label htmlFor="twin-view">View angle</label>
-      <select id="twin-view" value={view} onChange={(event) => setView(event.target.value as View)}><option value="front">Front</option><option value="quarter">Quarter turn</option><option value="side">Side</option></select>
+      <span id="twin-view-label">View</span>
+      <div className={styles.viewToggle} role="group" aria-labelledby="twin-view-label">
+        <button type="button" aria-pressed={view === "front"} onClick={() => setView("front")}>Front</button>
+        <button type="button" aria-pressed={view === "side"} onClick={() => setView("side")}>Side</button>
+      </div>
       {motion && <span>{validatedMotion ? `${validatedMotion.affectedSide === "bilateral" ? "Both anatomical arms" : `Anatomical ${validatedMotion.affectedSide} arm`} · reference timing preserved${constraints ? " · prescribed range applied" : ""}` : "Reference preview unavailable"}</span>}
     </div>
     <div className={styles.surfaceWrap}>

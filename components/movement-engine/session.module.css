@@ -5,6 +5,13 @@
 .plan strong { display: block; font-size: 1.12rem; font-variant-numeric: tabular-nums; }
 .discomfort { color: #914320; background: var(--surface); border: 1px solid #b45b31; }
 .discomfort:hover:not(:disabled) { background: #f4e7dc; }
+.primaryGuidance { display: grid; gap: .3rem; margin: 0 0 1rem; padding: .9rem 1rem; border-inline-start: 4px solid var(--teal); background: var(--teal-soft); }
+.primaryGuidance > span { color: var(--ink-soft); font-size: .85rem; font-weight: 700; }
+.primaryGuidance > strong { color: var(--ink); font-size: clamp(1.65rem, 2.6vw, 2.25rem); line-height: 1.2; letter-spacing: -.025em; }
+.primaryGuidance[data-critical="true"] { border-color: #b45b31; background: color-mix(in srgb, #b45b31 11%, var(--surface)); }
+.secondaryDetails { margin-top: .8rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.secondaryDetails summary { min-height: 44px; display: flex; align-items: center; color: var(--teal); font-weight: 700; cursor: pointer; }
+.secondaryDetails .diagnostics { padding: .7rem 0; }
 .repPanel { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem 1rem; padding: 1.2rem 0; border-bottom: 1px solid var(--line); }
 .repPanel > div { min-width: 0; }
 .label { display: block; font-size: .88rem; font-weight: 600; color: var(--ink-soft); }
@@ -20,3 +27,25 @@
 .fullscreen[data-fullscreen-active="true"] :global(.surface) { aspect-ratio: 16 / 9; min-height: min(58vh,760px); }
 .fullscreen[data-fullscreen-active="true"] .repPanel strong { font-size: clamp(3rem,7vw,5.5rem); }
 .fullscreen[data-fullscreen-active="true"] .angleGrid dd { font-size: clamp(3rem,7vw,5.5rem); }
+.fullscreen[data-fullscreen-active="true"] .primaryGuidance > strong { font-size: clamp(2.25rem, 4vw, 3rem); }
+.comparisonSession .plan { gap: .45rem 1rem; padding: .4rem 0; margin-bottom: .45rem; }
+.comparisonSession .plan > div { flex-basis: 125px; }
+.comparisonSession .plan h2 { font-size: .95rem; }
+.comparisonSession .plan p, .comparisonSession .plan span { font-size: .76rem; }
+.comparisonSession .plan strong { font-size: .95rem; }
+.comparisonSession .primaryGuidance { gap: .15rem; margin-bottom: .45rem; padding: .45rem .65rem; }
+.comparisonSession .primaryGuidance > span { font-size: .72rem; }
+.comparisonSession .primaryGuidance > strong { font-size: clamp(1.2rem, 1.8vw, 1.55rem); }
+.comparisonSession .comparisonDuplicateStatus, .comparisonSession .comparisonDisclaimer { display: none; }
+.comparisonSession .repPanel { gap: .35rem .65rem; padding: .55rem 0; }
+.comparisonSession .repPanel strong { font-size: clamp(1.8rem, 3vw, 2.5rem); }
+.comparisonSession .measurement { padding: .55rem 0; }
+.comparisonSession .angleGrid { margin: .45rem 0; }
+.comparisonSession .angleGrid dd { font-size: clamp(1.8rem, 3vw, 2.5rem); }
+.comparisonSession .secondaryDetails { margin-top: .25rem; }
+.comparisonSession .secondaryDetails summary { min-height: 36px; }
+.liveFullscreen[data-fullscreen-active="true"] .comparisonSession .primaryGuidance > strong { font-size: clamp(1.5rem, 2.4vw, 2rem); }
+.liveFullscreen[data-fullscreen-active="true"] .comparisonSession .plan { padding: .25rem 0; margin-bottom: .25rem; }
+.liveFullscreen[data-fullscreen-active="true"] .comparisonSession .repPanel { padding: .35rem 0; }
+.liveFullscreen[data-fullscreen-active="true"] .comparisonSession .measurement { padding: .35rem 0; }
+@media (max-width: 540px) { .primaryGuidance > strong { font-size: clamp(1.4rem, 7vw, 1.8rem); } }

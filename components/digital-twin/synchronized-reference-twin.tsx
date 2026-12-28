@@ -18,7 +18,6 @@ export function SynchronizedReferenceTwin({ motion, profile, constraints, onCali
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [speed, setSpeed] = useState(1);
-  const [view, setView] = useState<"side-by-side" | "overlay">("side-by-side");
 
   const setRunning = useCallback((next: boolean) => {
     const now = performance.now();
@@ -52,22 +51,16 @@ export function SynchronizedReferenceTwin({ motion, profile, constraints, onCali
   </FullscreenRegion>;
 
   return <FullscreenRegion label="Synchronized therapist reference and patient model" className={styles.lesson}>
-    <div className={styles.heading}><div><p className="eyebrow">LEARN THE MOVEMENT</p><h2>Follow the therapist’s reference</h2><p>{motion.affectedSide === "bilateral" ? "Both anatomical arms" : `Anatomical ${motion.affectedSide} arm`} · reference and twin share one playback clock.</p></div>
-      <div className={styles.viewToggle} role="group" aria-label="Reference display layout">
-        <button type="button" aria-pressed={view === "side-by-side"} onClick={() => setView("side-by-side")}>Side by side</button>
-        <button type="button" aria-pressed={view === "overlay"} onClick={() => setView("overlay")}>Stacked views</button>
-      </div>
-    </div>
+    <div className={styles.heading}><div><p className="eyebrow">LEARN THE MOVEMENT</p><h2>Follow the therapist’s reference</h2><p>{motion.affectedSide === "bilateral" ? "Both anatomical arms" : `Anatomical ${motion.affectedSide} arm`} · reference and calibrated model share one playback clock.</p></div></div>
     {!profile ? <div className={styles.unavailableComparison}>
       <section className={styles.panel} aria-label="Original therapist skeletal reference"><h3>Therapist reference · projected 2D · Anatomical {motion.affectedSide}</h3><ReferenceMotionPlayer motion={motion} manageFullscreen={false} comparisonLayout/></section>
       <div className={styles.calibrationNotice} role="status"><div><strong>Personalised model needs calibration</strong><p>Play the original 2D reference now. Calibrate from a comfortable neutral pose to unlock your proportional model and synchronized 3D playback.</p></div><button type="button" className="auth-submit" onClick={onCalibrate}>Calibrate your body</button></div>
     </div>
-      : <div className={view === "side-by-side" ? styles.comparison : styles.comparisonFocus}>
-        {view === "side-by-side" && <section className={styles.panel} aria-label="Original therapist skeletal reference"><h3>Therapist reference · projected 2D</h3><ReferenceMotionPlayer motion={motion} synchronized={sync} manageFullscreen={false} comparisonLayout/></section>}
+      : <div className={styles.comparison}>
+        <section className={styles.panel} aria-label="Original therapist skeletal reference"><h3>Therapist reference · projected 2D</h3><ReferenceMotionPlayer motion={motion} synchronized={sync} manageFullscreen={false} comparisonLayout/></section>
         <section className={styles.panel} aria-label="Patient personalized proportional twin"><h3>Your calibrated movement model · anatomical {motion.affectedSide}</h3>
           <DigitalTwinViewer profile={profile} motion={motion} constraints={constraints} playing={playing} synchronized={twinSync} manageFullscreen={false} comparisonLayout />
         </section>
-        {view === "overlay" && <section className={styles.panel}><h3>Original therapist reference</h3><ReferenceMotionPlayer motion={motion} synchronized={sync} manageFullscreen={false} comparisonLayout/></section>}
       </div>}
     {profile && <div className={styles.sharedControls} aria-label="Synchronized playback controls">
       <button type="button" className="auth-submit" onClick={() => setRunning(!playing)}>{playing ? "Pause both views" : position >= motion.durationMs ? "Replay both views" : "Play both views"}</button>
@@ -75,5 +68,6 @@ export function SynchronizedReferenceTwin({ motion, profile, constraints, onCali
       <label>Shared timeline <output>{(position / 1000).toFixed(1)} / {(motion.durationMs / 1000).toFixed(1)} s</output><input aria-label="Shared reference and twin playback position" type="range" min={0} max={motion.durationMs} value={position} onChange={(event) => onSeek(Number(event.target.value))}/></label>
       <label>Playback speed<select aria-label="Shared playback speed" value={speed} onChange={(event) => onSpeed(Number(event.target.value))}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label>
     </div>}
+    {profile && <p className={styles.limitNote}>The calibrated model follows the same reference timing while respecting the prescribed movement limits.</p>}
   </FullscreenRegion>;
 }

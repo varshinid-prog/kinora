@@ -29,7 +29,7 @@ The client camera estimator and biomechanics stay in `lib/pose` and `lib/biomech
 - `retargetReferenceFrame` uses the existing front-view abduction observation, confidence threshold, anatomical side, elbow articulation and source frame timestamps. The Three.js preview plays source timing and caps observed elevation at the current prescription's target maximum, hard prescribed maximum and any tighter enabled movement limit.
 - During live assessment, high-confidence frames select the nearest reference pose from the matching raising/target/lowering phase. Without a valid reference, a prescribed midpoint target is shown. Without a matching calibration, the existing live assessment continues and the target overlay is omitted. Tracking loss also removes the target outline.
 - Solid overlay strokes indicate tracked pose; dotted rust strokes indicate phase-matched retargeted or prescribed target pose. This is projected visual guidance, not calibrated AR. There is no DTW, numerical deviation score, automated prescription change, or persisted comparison measurement; those fields do not exist in the shared session contract.
-- The 3D preview has front, quarter and side viewing angles. It is a procedural kinematic visualisation with articulated shoulders/elbows, not a photorealistic reconstruction or clinically accurate anatomy.
+- The 3D preview exposes Front and Side viewing angles through a segmented control. Changing angle updates the existing camera without restarting the model/playback. The calibrated procedural silhouette uses relative proportions and articulated shoulders/elbows; it is not a photorealistic reconstruction or clinically accurate anatomy.
 
 ## Remaining dependencies and acceptance
 

@@ -18,4 +18,13 @@ describe("patient-specific Three.js viewer integration", () => {
     expect(host?.[0]).not.toContain("Preparing proportional model");
     expect(markup).not.toContain("View fullscreen");
   });
+
+  it("exposes only accessible Front and Side viewing controls", () => {
+    const markup = renderToStaticMarkup(<DigitalTwinViewer profile={profile} manageFullscreen={false} />);
+    expect(markup).toContain('role="group" aria-labelledby="twin-view-label"');
+    expect(markup).toContain('aria-pressed="true">Front</button>');
+    expect(markup).toContain('aria-pressed="false">Side</button>');
+    expect(markup).not.toContain("Quarter turn");
+    expect(markup).not.toContain("<select");
+  });
 });

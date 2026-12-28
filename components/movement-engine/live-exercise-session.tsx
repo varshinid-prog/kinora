@@ -15,7 +15,7 @@ import { FullscreenRegion } from "@/components/ui/fullscreen-region";
 const degrees = (value: number | undefined) => value === undefined ? "—" : `${Math.round(value)}°`;
 const phaseLabel = { rest: "Rest", raising: "Raising", target: "Target", lowering: "Lowering" } as const;
 
-export function LiveExerciseSession({ prescription, referenceMotion, twinProfile, onFeedback, onError, onSessionComplete, onActivityChange, startLabel = "Start session", manageFullscreen = true, comparisonLayout = false }: LiveExerciseSessionProps & { onActivityChange?: (active: boolean) => void; startLabel?: string; manageFullscreen?: boolean; comparisonLayout?: boolean }) {
+export function LiveExerciseSession({ prescription, referenceMotion, twinProfile, onFeedback, onError, onSessionComplete, onActivityChange, startLabel = "Start session", manageFullscreen = true, comparisonLayout = false, showPhaseTarget = true }: LiveExerciseSessionProps & { onActivityChange?: (active: boolean) => void; startLabel?: string; manageFullscreen?: boolean; comparisonLayout?: boolean; showPhaseTarget?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<LiveTracker | null>(null);
@@ -25,6 +25,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
   const finished = useRef(false);
   const lastPublish = useRef(-Infinity);
   const previous = useRef<AssessmentSnapshot | null>(null);
+  const renderWindow = useRef<{ startedAt: number; commits: number } | null>(null);
   const callbacks = useRef({ onFeedback, onError, onSessionComplete });
   const [camera, setCamera] = useState(INITIAL_SNAPSHOT);
   const [assessment, setAssessment] = useState<AssessmentSnapshot | null>(null);
@@ -53,6 +54,18 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
   const setProgress = completed === goal ? c.repetitions : completed % c.repetitions;
 
   useEffect(() => { callbacks.current = { onFeedback, onError, onSessionComplete }; }, [onFeedback, onError, onSessionComplete]);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const now = performance.now();
+    const window = renderWindow.current;
+    if (!window) { renderWindow.current = { startedAt: now, commits: 1 }; return; }
+    window.commits += 1;
+    const elapsed = now - window.startedAt;
+    if (elapsed >= 5000) {
+      console.debug("[Kinora session] React commit window", { commitsPerSecond: Math.round(window.commits * 1000 / elapsed * 10) / 10 });
+      renderWindow.current = { startedAt: now, commits: 0 };
+    }
+  });
   useEffect(() => {
     if (invalid) {
       try { callbacks.current.onError?.({ code: "session_failed", message: invalid, recoverable: false }); }
@@ -148,7 +161,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
           : engine.pause(elapsed(), "Assessment paused. Camera tracking was interrupted.", false);
         if (canvas.current) {
           let target;
-          if (frame && twinProfile?.patientId === prescription.patientId && next.metrics.tracking.status === "ready") {
+          if (showPhaseTarget && frame && twinProfile?.patientId === prescription.patientId && next.metrics.tracking.status === "ready") {
             const liveAngle = next.metrics.primaryAngleDegrees ?? 0;
             target = referenceTargets.length
               ? selectReferenceTarget(referenceTargets, next.metrics.phase, liveAngle)?.pose
@@ -190,11 +203,15 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
       : camera.stage === "loading-model" ? "Downloading the pose model. You can pause or stop at any time."
         : assessment?.feedback.message ?? "Face the camera with your shoulders, hips and assessed arm visible.");
 
-  const content = <section aria-label="Shoulder abduction session">
+  const content = <section aria-label="Shoulder abduction session" className={comparisonLayout ? styles.comparisonSession : undefined}>
       <div className={styles.plan}>
         <div><h2>Shoulder abduction</h2><p>{prescription.affectedSide === "bilateral" ? "Both anatomical arms together" : `Anatomical ${prescription.affectedSide} arm`} · Front view</p></div>
         <div><strong>{c.targetMinDegrees}–{c.targetMaxDegrees}°</strong><span>Prescribed target · max {effectiveMax}°</span></div>
         <div><strong>{c.sets} × {c.repetitions}</strong><span>Sets × repetitions · {c.holdDurationMs / 1000}s hold</span></div>
+      </div>
+      <div className={styles.primaryGuidance} data-critical={error || invalid || camera.stage === "running" && metrics?.tracking.status !== "ready" ? "true" : undefined} role="status" aria-live="polite" aria-atomic="true">
+        <span>{status}</span>
+        <strong>{guidance}</strong>
       </div>
       <div className={cameraStyles.tracker}>
         <div className={cameraStyles.cameraColumn}>
@@ -211,12 +228,13 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
             {!cameraVisible && <div className={cameraStyles.placeholder}><strong>{summary ? "Session ended" : camera.stage === "requesting-camera" ? "Waiting for camera access" : "Camera off"}</strong><span>{started ? "Camera frames are not being captured." : "Start the session to enable the camera."}</span></div>}
           </div>
           {twinProfile?.patientId === prescription.patientId
-            ? <p className={cameraStyles.privacy}>Solid outline: tracked pose. Dotted outline: {referenceTargets.length ? "reference retargeted for this movement phase" : "prescribed target pose"}. The target is limited by your clinician&apos;s plan and pauses when tracking is unclear.</p>
+          ? showPhaseTarget ? <p className={cameraStyles.privacy}>Solid outline: tracked pose. Dotted outline: {referenceTargets.length ? "reference retargeted for this movement phase" : "prescribed target pose"}. The target is limited by your clinician&apos;s plan and pauses when tracking is unclear.</p>
+            : <p className={cameraStyles.privacy}>Solid outline: tracked pose. Select Combined overlay to add the calibrated phase target when tracking is clear.</p>
             : <p className={cameraStyles.privacy}>Personalised target overlay is unavailable until a valid calibration is saved. The live movement assessment remains available.</p>}
           <p className={cameraStyles.privacy}>Camera frames stay on this device. No video is uploaded or recorded.</p>
         </div>
         <div className={cameraStyles.readings}>
-          <div className={cameraStyles.status} data-ready={ready} role="status" aria-live="polite" aria-atomic="true">
+          <div className={`${cameraStyles.status} ${comparisonLayout ? styles.comparisonDuplicateStatus : ""}`} data-ready={ready} role="status" aria-live="polite" aria-atomic="true">
             <p className={cameraStyles.statusTitle}><span className={cameraStyles.dot} aria-hidden="true" />{status}</p>
             <p className={cameraStyles.description}>{guidance}</p>
           </div>
@@ -232,14 +250,17 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
               {prescription.affectedSide !== "right" && <div><dt>Anatomical left</dt><dd>{degrees(ready ? assessment?.sideAngles.left : undefined)}</dd></div>}
               {prescription.affectedSide !== "left" && <div><dt>Anatomical right</dt><dd>{degrees(ready ? assessment?.sideAngles.right : undefined)}</dd></div>}
             </dl>
+            <p className={cameraStyles.description}>Tracking confidence: {camera.stage === "running" && metrics ? `${Math.round(metrics.tracking.confidence * 100)}%` : "waiting for camera"}</p>
+            <details className={styles.secondaryDetails}>
+              <summary>Movement details</summary>
             <dl className={cameraStyles.diagnostics}>
               <div><dt>Torso deviation</dt><dd>{degrees(ready ? metrics?.torsoDeviationDegrees : undefined)}</dd></div>
               <div><dt>Elbow flexion</dt><dd>{degrees(ready ? metrics?.elbowFlexionDegrees : undefined)}</dd></div>
               <div><dt>Target hold</dt><dd>{ready ? `${((assessment?.holdMs ?? 0) / 1000).toFixed(1)}s` : "—"} / {c.holdDurationMs / 1000}s</dd></div>
-              <div><dt>Tracking confidence</dt><dd>{camera.stage === "running" && metrics ? `${Math.round(metrics.tracking.confidence * 100)}%` : "—"}</dd></div>
             </dl>
+            </details>
           </div>
-          <p className={cameraStyles.description}>Estimates depend on the camera view and are not clinically validated. Confidence is the weakest required landmark, not clinical accuracy. Insufficient tracking discards an incomplete repetition. Stop if you experience discomfort and contact your physiotherapist.</p>
+          <p className={`${cameraStyles.description} ${comparisonLayout ? styles.comparisonDisclaimer : ""}`}>Estimates depend on the camera view and are not clinically validated. Confidence is the weakest required landmark, not clinical accuracy. Insufficient tracking discards an incomplete repetition. Stop if you experience discomfort and contact your physiotherapist.</p>
         </div>
       </div>
       {summary && <section className={styles.summary} aria-label="Session summary">

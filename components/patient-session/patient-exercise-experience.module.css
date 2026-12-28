@@ -14,13 +14,18 @@
 .calibrationNotice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; margin: 1rem 0; padding: .8rem 1rem; color: var(--ink); background: var(--teal-soft); border-inline-start: 3px solid var(--teal); }
 .calibrationNotice p { max-width: 50rem; margin: 0; }
 .liveFullscreen { margin-top: 1rem; }
-.liveComparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.45fr); align-items: start; gap: 1.4rem; }
-.liveSingle { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 1.4rem; }
+.liveComparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1.4rem; transition: grid-template-columns .16s ease; }
+.liveComparisonOverlay { grid-template-columns: minmax(0,.78fr) minmax(0,1.22fr); }
+.layoutChoice { display: grid; justify-items: end; gap: .25rem; }
+.layoutChoice p { margin: 0; max-width: 28rem; color: var(--ink-soft); font-size: .82rem; text-align: right; }
 .referencePanel, .livePanel { min-width: 0; border-top: 1px solid var(--line); padding-top: .8rem; }
 .referencePanel h3, .livePanel h3 { margin: 0 0 .7rem; font-size: 1rem; }
 .referencePanel > section { width: 100%; }
+.emptyReference { min-height: 10rem; display: grid; place-items: center; padding: 1rem; border: 1px solid var(--line); color: var(--ink-soft); background: var(--paper); }
 .practiceNote { border-color: var(--teal); }
 .liveFullscreen[data-fullscreen-active="true"] .liveComparison { align-items: stretch; }
-.liveFullscreen[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(52vh, 620px); min-height: 240px; aspect-ratio: 16 / 9; }
+.liveFullscreen[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(30vh, 320px); min-height: 190px; aspect-ratio: 16 / 9; }
 @media (max-width: 900px) { .liveComparison { grid-template-columns: minmax(0,1fr); } }
-@media (max-width: 520px) { .modes { display: grid; grid-template-columns: minmax(0,1fr); width: 100%; } .modes button, .calibrateButton { width: 100%; } .toolbar > .calibrateButton { width: 100%; } .viewToggle { width: 100%; } .viewToggle button { flex: 1 1 auto; } }
+@media (max-width: 520px) { .modes { display: grid; grid-template-columns: minmax(0,1fr); width: 100%; } .modes button, .calibrateButton { width: 100%; } .toolbar > .calibrateButton { width: 100%; } .viewToggle { width: 100%; } .viewToggle button { flex: 1 1 auto; } .layoutChoice { width: 100%; justify-items: stretch; } .layoutChoice p { text-align: start; } }
+@media (max-width: 900px) { .liveFullscreen[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(28vh, 260px); min-height: 170px; } }
+@media (prefers-reduced-motion: reduce) { .liveComparison { transition: none; } }

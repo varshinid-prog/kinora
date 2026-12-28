@@ -90,6 +90,24 @@ describe("LiveTracker lifecycle", () => {
     expect(h.onSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({ stage: "idle" }));
   });
 
+  it("reports bounded inference, overlay callback and React snapshot rates during a live performance window", async () => {
+    const h = harness();
+    await h.controller.start();
+    for (let index = 0; index < 126; index += 1) h.step(40);
+    const report = h.diagnostic.mock.calls.find(([event]) => event === "performance-window");
+    expect(report?.[1]).toMatchObject({
+      inferenceFps: expect.any(Number),
+      overlayCallbackFps: expect.any(Number),
+      inferenceMeanMs: expect.any(Number),
+      frameCallbackMeanMs: expect.any(Number),
+      snapshotsPerSecond: expect.any(Number),
+      oneInferenceAndOverlayCallbackPerAcceptedFrame: true,
+    });
+    expect((report?.[1] as { inferenceFps: number }).inferenceFps).toBeGreaterThan(20);
+    expect((report?.[1] as { snapshotsPerSecond: number }).snapshotsPerSecond).toBeLessThan(10);
+    h.controller.dispose();
+  });
+
   it("does not publish a stale running snapshot when a session stops inside its frame callback", async () => {
     const h = harness();
     await h.controller.start();

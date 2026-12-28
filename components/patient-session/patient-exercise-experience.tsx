@@ -9,7 +9,7 @@ import { ReferenceMotionPlayer } from "@/components/movement-engine/reference-mo
 import { LiveExerciseSession } from "@/components/movement-engine";
 import { LiveSessionHost } from "./live-session-host";
 import { FullscreenRegion } from "@/components/ui/fullscreen-region";
-import { modePersistsSession, type PatientExerciseMode } from "@/lib/patient/exercise-mode";
+import { modePersistsSession, practiceCompletionMessage, practiceResultForMode, practiceShowsPhaseTarget, type PatientExerciseMode } from "@/lib/patient/exercise-mode";
 import styles from "./patient-exercise-experience.module.css";
 
 type Mode = PatientExerciseMode;
@@ -36,6 +36,7 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
 
   function changeMode(next: Mode) {
     if (sessionActive && next !== mode) return;
+    setPracticeResult((current) => practiceResultForMode(current, next));
     setMode(next);
   }
 
@@ -57,18 +58,18 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
     {mode === "learn" && <SynchronizedReferenceTwin motion={referenceMotion} profile={profile} constraints={prescription.constraints} onCalibrate={() => setShowCalibration(true)} />}
     {mode === "practice" && <section className={styles.modePanel} aria-label="Practice mode">
       <div className={styles.modeHeading}><div><p className="eyebrow">PRACTICE · NOT SAVED</p><h2>Try the movement with guidance</h2><p>Your practice observations stay on this device for this view and do not appear in session history or progress.</p></div>
-        <div className={styles.viewToggle} role="group" aria-label="Practice display layout"><button type="button" aria-pressed={practiceView === "side-by-side"} onClick={() => setPracticeView("side-by-side")}>Side by side</button><button type="button" aria-pressed={practiceView === "overlay"} onClick={() => setPracticeView("overlay")}>Combined overlay</button></div>
+        <div className={styles.layoutChoice}><div className={styles.viewToggle} role="group" aria-label="Practice display layout"><button type="button" aria-pressed={practiceView === "side-by-side"} onClick={() => setPracticeView("side-by-side")}>Side by side</button><button type="button" aria-pressed={practiceView === "overlay"} onClick={() => setPracticeView("overlay")}>Combined overlay</button></div><p>{practiceView === "overlay" ? "The dotted phase target is layered over your live movement; the therapist reference stays visible." : "The therapist reference and live camera stay side by side."}</p></div>
       </div>
       {!profile && <div className={styles.calibrationNotice} role="status"><p>Live camera practice and the 2D reference remain available. Calibrate to add a patient-proportioned phase-matched target.</p><button type="button" className={styles.calibrateButton} disabled={sessionActive} onClick={() => setShowCalibration(true)}>Calibrate your body</button></div>}
       <FullscreenRegion label="Patient practice camera and therapist reference" className={styles.liveFullscreen}>
-        <div className={practiceView === "side-by-side" || !profile ? styles.liveComparison : styles.liveSingle}>
-          {(practiceView === "side-by-side" || !profile) && referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · Anatomical {referenceMotion.affectedSide}</h3><ReferenceMotionPlayer motion={referenceMotion} manageFullscreen={false} comparisonLayout/></div>}
-          <div className={styles.livePanel}><h3>Your live movement · solid actual skeleton{profile ? " · dashed phase target" : ""}</h3>
-            <LiveExerciseSession prescription={prescription} referenceMotion={referenceMotion ?? undefined} twinProfile={profile ?? undefined} onSessionComplete={(summary) => { setPracticeResult(summary); }} onActivityChange={setSessionActive} startLabel="Start practice" manageFullscreen={false} comparisonLayout/>
+        <div className={`${styles.liveComparison} ${practiceView === "overlay" ? styles.liveComparisonOverlay : ""}`}>
+          <div className={styles.referencePanel}><h3>Therapist reference · Anatomical {referenceMotion?.affectedSide ?? prescription.affectedSide}</h3>{referenceMotion ? <ReferenceMotionPlayer motion={referenceMotion} manageFullscreen={false} comparisonLayout/> : <p className={styles.emptyReference}>Your therapist has not attached a movement reference. Camera practice is still available.</p>}</div>
+          <div className={styles.livePanel}><h3>Your live movement · solid actual skeleton{practiceShowsPhaseTarget(practiceView) && profile ? " · dashed phase-matched target" : ""}</h3>
+            <LiveExerciseSession prescription={prescription} referenceMotion={referenceMotion ?? undefined} twinProfile={profile ?? undefined} showPhaseTarget={practiceShowsPhaseTarget(practiceView)} onSessionComplete={(summary) => { setPracticeResult(summary); }} onActivityChange={(active) => { if (active) setPracticeResult(null); setSessionActive(active); }} startLabel="Start practice" manageFullscreen={false} comparisonLayout/>
           </div>
         </div>
       </FullscreenRegion>
-      {practiceResult && <p className={styles.practiceNote} role="status">Practice ended. {practiceResult.completedRepetitions} repetitions observed locally; nothing was added to your progress.</p>}
+      {practiceResult && <p className={styles.practiceNote} role="status">{practiceCompletionMessage(practiceResult.completedRepetitions)}</p>}
     </section>}
     {modePersistsSession(mode) && <section className={styles.modePanel} aria-label="Assessed exercise session">
       <div className={styles.modeHeading}><div><p className="eyebrow">ASSESSED SESSION</p><h2>Follow your prescribed plan</h2><p>Rule-based movement observations are distinct from the visual therapist reference. No similarity score is calculated.</p></div></div>

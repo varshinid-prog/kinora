@@ -175,12 +175,18 @@ export class LiveTracker {
     let stalled = false;
     let loggedFirstVideoFrame = false;
     let loggedFirstPose = false;
+    let performanceWindowStartedAt = startedAt;
+    let measuredFrames = 0;
+    let inferenceDurationMs = 0;
+    let callbackDurationMs = 0;
+    let snapshotPublishes = 0;
 
     const publish = (snapshot: TrackerSnapshot, now: number) => {
       if (snapshot.tracking.status !== previousStatus || now - lastPublished >= 200) {
         this.callbacks.onSnapshot(snapshot);
         lastPublished = now;
         previousStatus = snapshot.tracking.status;
+        snapshotPublishes += 1;
       }
     };
 
@@ -198,7 +204,9 @@ export class LiveTracker {
           lastInferenceAt = now;
           lastFrameAt = now;
           stalled = false;
+          const inferenceStartedAt = this.deps.now();
           const frame = smoother.push(estimator.detect(this.video, Math.max(0, now - startedAt)));
+          inferenceDurationMs += Math.max(0, this.deps.now() - inferenceStartedAt);
           if (!loggedFirstPose && frame.imageLandmarks.length > 0) {
             loggedFirstPose = true;
             this.trace("first-pose", { landmarkCount: frame.imageLandmarks.length });
@@ -215,7 +223,10 @@ export class LiveTracker {
               rightDegrees = null;
             }
           }
+          const callbackStartedAt = this.deps.now();
           this.callbacks.onFrame(frame, width, height);
+          callbackDurationMs += Math.max(0, this.deps.now() - callbackStartedAt);
+          measuredFrames += 1;
           // A session may synchronously stop the tracker after its final repetition.
           if (this.active !== run) return;
           frameTimes.push(now);
@@ -223,6 +234,27 @@ export class LiveTracker {
           const span = now - frameTimes[0];
           const inferenceFps = span >= 400 ? (frameTimes.length - 1) * 1000 / span : null;
           publish({ stage: "running", tracking, leftDegrees, rightDegrees, inferenceFps }, now);
+          const windowDurationMs = now - performanceWindowStartedAt;
+          if (windowDurationMs >= 5000) {
+            const memory = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize ?? null;
+            const playbackQuality = typeof this.video.getVideoPlaybackQuality === "function" ? this.video.getVideoPlaybackQuality() : null;
+            this.trace("performance-window", {
+              inferenceFps: Math.round((measuredFrames * 1000 / windowDurationMs) * 10) / 10,
+              overlayCallbackFps: Math.round((measuredFrames * 1000 / windowDurationMs) * 10) / 10,
+              inferenceMeanMs: measuredFrames ? Math.round(inferenceDurationMs / measuredFrames * 100) / 100 : 0,
+              frameCallbackMeanMs: measuredFrames ? Math.round(callbackDurationMs / measuredFrames * 100) / 100 : 0,
+              snapshotsPerSecond: Math.round(snapshotPublishes * 1000 / windowDurationMs * 10) / 10,
+              jsHeapUsedBytes: memory,
+              browserDroppedVideoFrames: playbackQuality?.droppedVideoFrames ?? null,
+              browserTotalVideoFrames: playbackQuality?.totalVideoFrames ?? null,
+              oneInferenceAndOverlayCallbackPerAcceptedFrame: true,
+            });
+            performanceWindowStartedAt = now;
+            measuredFrames = 0;
+            inferenceDurationMs = 0;
+            callbackDurationMs = 0;
+            snapshotPublishes = 0;
+          }
         } else if (now - lastFrameAt >= 1000 && !stalled) {
           // A frozen or muted video must not leave an old angle on screen.
           stalled = true;
