@@ -2,6 +2,24 @@
 
 Tests and camera observations establish engineering behavior only; they do not establish clinical effectiveness or safety.
 
+## Patient movement rendering integration follow-up — 2026-12-28
+
+- The authenticated Alex profile had a valid `digital_twins` row (20 samples), but the database returned `calibrated_at` with `+00:00`. The shared profile contract accepts canonical UTC `Z` timestamps, so the workflow treated the persisted profile as absent. Persisted profile timestamps are now validated with an explicit offset and normalized to canonical UTC at the database boundary. The save action also returns the normalized timestamp to client state.
+- A second failure appeared when the saved profile actually unlocked the 3D viewer: Three.js called `replaceChildren(canvas)` on a React host that still contained React's loading span. React later tried to remove the detached span and threw `Failed to execute 'removeChild' on 'Node'`, taking down the patient route. The imperative Three.js host is now empty and React renders its loading status as a sibling. A render regression test keeps this ownership boundary intact.
+- The same authenticated production-browser session was reloaded after the fix. The exercise displayed the persisted 20-sample profile, the original 36-pose right-side therapist reference, and a visible WebGL canvas rendering an articulated calibrated torso/arm twin. Playing the shared controls advanced the reference and twin together on their common timeline. No raw camera frames were involved in Learn.
+- Practice displayed the therapist reference beside the live assessment controls and camera placeholder; the side-by-side and combined-overlay layout controls switched. The overlay target is connected to the saved profile, matching reference phases, prescription and live tracker, but no webcam permission or physical movement was used in this pass, so actual live joints/target could not be visually confirmed. The assessed camera flow, session persistence and therapist review were not performed.
+- Comparison children no longer expose nested fullscreen controls; Learn, Practice and Assessed use the parent comparison workspace control. Authenticated optimized Chrome confirmed the viewport fallback reports Minimise and shows the full therapist-reference / personalized-twin workspace with shared controls in one view. Native browser fullscreen behavior and physical-device layout remain pending.
+- Automated verification: `npm run lint`, `npm run typecheck`, `npm test -- --run` (126 tests across 24 files), `npm run build` with pinned MediaPipe asset preparation, and `git diff --check` all passed.
+
+### Remaining physical acceptance
+
+1. On a real camera, complete calibration, save, refresh, sign out/in and verify the same patient profile unlocks the 3D twin.
+2. In Practice, verify live actual skeleton and phase-matched dashed target overlays using camera input, switch layouts and confirm anatomical side consistency.
+3. In Assessed, complete a real camera session, verify metrics and feedback, confirm persistence, then review the saved result as the linked therapist.
+4. Check native and viewport-fallback fullscreen on the target browser/device while preserving view, session and playback state.
+
+No webcam acceptance or clinical validation is claimed by the browser and automated evidence above.
+
 ## Patient exercise experience follow-up — 2026-12-27
 
 - Root cause of Alex's missing personalized preview: the current authenticated patient had a valid assignment and reference but no `digital_twins` calibration row. The exercise correctly withheld proportional body geometry; the earlier page did not expose calibration clearly from the assignment itself. Calibration now has a direct action on the assigned exercise and updates the view from the successful server-action result.

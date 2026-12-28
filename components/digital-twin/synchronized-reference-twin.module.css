@@ -21,6 +21,9 @@
 .sharedControls select { min-height: 44px; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: var(--surface); font: inherit; }
 .fallback { border-top: 1px solid var(--line); padding-top: 1rem; color: var(--ink-soft); }
 .fallback h2 { color: var(--ink); }
+.lesson[data-fullscreen-active="true"] .comparison, .lesson[data-fullscreen-active="true"] .comparisonFocus { align-items: stretch; }
+.lesson[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(42vh, 440px); min-height: 240px; aspect-ratio: 16 / 9; }
+.lesson[data-fullscreen-active="true"] .sharedControls { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
 @media (max-width: 800px) { .comparison, .unavailableComparison { grid-template-columns: minmax(0,1fr); } .sharedControls { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 520px) { .heading { padding-inline-end: 0; } .sharedControls { grid-template-columns: minmax(0,1fr); } .sharedControls > * { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .lesson * { scroll-behavior: auto; } }

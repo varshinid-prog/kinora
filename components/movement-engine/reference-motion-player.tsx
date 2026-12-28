@@ -19,13 +19,13 @@ interface SynchronizedPlayback {
   onSpeedChange: (speed: number) => void;
 }
 
-export function ReferenceMotionPlayer({ motion, synchronized }: { motion: ReferenceMotion; synchronized?: SynchronizedPlayback }) {
+export function ReferenceMotionPlayer({ motion, synchronized, manageFullscreen = true, comparisonLayout = false }: { motion: ReferenceMotion; synchronized?: SynchronizedPlayback; manageFullscreen?: boolean; comparisonLayout?: boolean }) {
   const validation = useMemo(() => validateReferenceMotion(motion), [motion]);
   if (!validation.ok) return <p role="alert">Playback unavailable. {validation.message}</p>;
-  return <ValidatedPlayer key={validation.motion.id} motion={validation.motion} synchronized={synchronized} />;
+  return <ValidatedPlayer key={validation.motion.id} motion={validation.motion} synchronized={synchronized} manageFullscreen={manageFullscreen} comparisonLayout={comparisonLayout} />;
 }
 
-function ValidatedPlayer({ motion, synchronized }: { motion: ReferenceMotion; synchronized?: SynchronizedPlayback }) {
+function ValidatedPlayer({ motion, synchronized, manageFullscreen, comparisonLayout }: { motion: ReferenceMotion; synchronized?: SynchronizedPlayback; manageFullscreen: boolean; comparisonLayout: boolean }) {
   const timelineId = useId();
   const canvas = useRef<HTMLCanvasElement>(null);
   const synchronizedRef = useRef(synchronized);
@@ -99,9 +99,9 @@ function ValidatedPlayer({ motion, synchronized }: { motion: ReferenceMotion; sy
   const isPlaying = synchronized?.playing ?? playing;
   const currentPosition = synchronized?.positionMs ?? position;
 
-  return <FullscreenRegion label="therapist reference playback" className={styles.fullscreen}><section className={styles.player} aria-label="Reference skeletal playback">
+  const player = <section className={styles.player} aria-label="Reference skeletal playback">
     <div className={cameraStyles.cameraHeading}><h2>Skeletal playback</h2><span className={cameraStyles.mirrorLabel}>Mirrored · pose only</span></div>
-    <div className={cameraStyles.surface}><canvas ref={canvas} width={REFERENCE_WIDTH} height={REFERENCE_HEIGHT} className={cameraStyles.overlay} role="img" aria-label="Mirrored recorded skeletal reference" /></div>
+    <div className={`${cameraStyles.surface} ${comparisonLayout ? "kinora-comparison-stage" : ""}`}><canvas ref={canvas} width={REFERENCE_WIDTH} height={REFERENCE_HEIGHT} className={cameraStyles.overlay} role="img" aria-label="Mirrored recorded skeletal reference" /></div>
     <div className={`${styles.timeline} ${synchronized ? styles.syncedControls : ""}`}>
       <label htmlFor={timelineId}>Playback position</label>
       <output>{(currentPosition / 1000).toFixed(1)}s / {(duration / 1000).toFixed(1)}s</output>
@@ -127,5 +127,6 @@ function ValidatedPlayer({ motion, synchronized }: { motion: ReferenceMotion; sy
       </label>
     </div>
     <p className={cameraStyles.description}>{motion.frames.length} sampled poses · {motion.affectedSide === "bilateral" ? "Both arms" : `Anatomical ${motion.affectedSide}`} · projected 2D reference, not a clinical measurement.</p>
-  </section></FullscreenRegion>;
+  </section>;
+  return manageFullscreen ? <FullscreenRegion label="therapist reference playback" className={styles.fullscreen}>{player}</FullscreenRegion> : player;
 }

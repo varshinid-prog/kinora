@@ -25,7 +25,7 @@ export function FullscreenRegion({ label, children, className = "" }: { label: s
   useEffect(() => {
     if (!fallback) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); setFallback(false); requestAnimationFrame(() => toggle.current?.focus({ preventScroll: true })); }
+      if (event.key === "Escape") { event.preventDefault(); setFallback(false); setActive(false); requestAnimationFrame(() => toggle.current?.focus({ preventScroll: true })); }
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
@@ -34,7 +34,7 @@ export function FullscreenRegion({ label, children, className = "" }: { label: s
   async function changeFullscreen() {
     const element = region.current;
     if (!element) return;
-    if (fallback) { setFallback(false); requestAnimationFrame(() => toggle.current?.focus({ preventScroll: true })); return; }
+    if (fallback) { setFallback(false); setActive(false); requestAnimationFrame(() => toggle.current?.focus({ preventScroll: true })); return; }
     if (document.fullscreenElement === element) {
       await document.exitFullscreen().catch(() => setFallback(false));
       return;
@@ -45,6 +45,7 @@ export function FullscreenRegion({ label, children, className = "" }: { label: s
       await element.requestFullscreen({ navigationUI: "hide" });
     } catch {
       setFallback(true);
+      setActive(true);
       requestAnimationFrame(() => toggle.current?.focus({ preventScroll: true }));
     }
   }

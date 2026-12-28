@@ -15,7 +15,7 @@ import { FullscreenRegion } from "@/components/ui/fullscreen-region";
 const degrees = (value: number | undefined) => value === undefined ? "—" : `${Math.round(value)}°`;
 const phaseLabel = { rest: "Rest", raising: "Raising", target: "Target", lowering: "Lowering" } as const;
 
-export function LiveExerciseSession({ prescription, referenceMotion, twinProfile, onFeedback, onError, onSessionComplete, onActivityChange, startLabel = "Start session" }: LiveExerciseSessionProps & { onActivityChange?: (active: boolean) => void; startLabel?: string }) {
+export function LiveExerciseSession({ prescription, referenceMotion, twinProfile, onFeedback, onError, onSessionComplete, onActivityChange, startLabel = "Start session", manageFullscreen = true, comparisonLayout = false }: LiveExerciseSessionProps & { onActivityChange?: (active: boolean) => void; startLabel?: string; manageFullscreen?: boolean; comparisonLayout?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<LiveTracker | null>(null);
@@ -190,9 +190,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
       : camera.stage === "loading-model" ? "Downloading the pose model. You can pause or stop at any time."
         : assessment?.feedback.message ?? "Face the camera with your shoulders, hips and assessed arm visible.");
 
-  return (
-    <FullscreenRegion label="live shoulder abduction session" className={styles.fullscreen}>
-    <section aria-label="Shoulder abduction session">
+  const content = <section aria-label="Shoulder abduction session">
       <div className={styles.plan}>
         <div><h2>Shoulder abduction</h2><p>{prescription.affectedSide === "bilateral" ? "Both anatomical arms together" : `Anatomical ${prescription.affectedSide} arm`} · Front view</p></div>
         <div><strong>{c.targetMinDegrees}–{c.targetMaxDegrees}°</strong><span>Prescribed target · max {effectiveMax}°</span></div>
@@ -207,7 +205,7 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
             <button type="button" className={cameraStyles.secondary} onClick={() => end(true)} disabled={!started || !!summary}>End session</button>
             <button type="button" className={styles.discomfort} onClick={() => end(true, true)} disabled={!started || !!summary}>Report discomfort</button>
           </div>
-          <div className={cameraStyles.surface}>
+          <div className={`${cameraStyles.surface} ${comparisonLayout ? "kinora-comparison-stage" : ""}`}>
             <video ref={video} className={cameraStyles.video} autoPlay playsInline muted aria-label="Mirrored live camera preview" />
             <canvas ref={canvas} className={cameraStyles.overlay} aria-hidden="true" />
             {!cameraVisible && <div className={cameraStyles.placeholder}><strong>{summary ? "Session ended" : camera.stage === "requesting-camera" ? "Waiting for camera access" : "Camera off"}</strong><span>{started ? "Camera frames are not being captured." : "Start the session to enable the camera."}</span></div>}
@@ -256,7 +254,6 @@ export function LiveExerciseSession({ prescription, referenceMotion, twinProfile
         {summary.reportedDiscomfort && <p role="status">Discomfort reported. Contact your physiotherapist before continuing.</p>}
         <p className={cameraStyles.description}>These observations are not a diagnosis or safety assessment. Results are provided to the host application through the session callback.</p>
       </section>}
-    </section>
-    </FullscreenRegion>
-  );
+    </section>;
+  return manageFullscreen ? <FullscreenRegion label="live shoulder abduction session" className={styles.fullscreen}>{content}</FullscreenRegion> : content;
 }

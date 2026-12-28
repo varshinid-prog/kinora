@@ -47,7 +47,7 @@ export function SynchronizedReferenceTwin({ motion, profile, constraints, onCali
   if (!motion) return <FullscreenRegion label="personalized patient movement model" className={styles.lesson}>
     <section className={styles.fallback} aria-label="Learn this movement"><h2>Movement reference unavailable</h2><p>Your therapist has not attached a validated reference to this exercise. You can still use the prescribed instructions and live assessment.</p>
       {!profile && <button type="button" className="auth-submit" onClick={onCalibrate}>Calibrate your body</button>}
-      {profile && <DigitalTwinViewer profile={profile} constraints={constraints} />}
+      {profile && <DigitalTwinViewer profile={profile} constraints={constraints} manageFullscreen={false} />}
     </section>
   </FullscreenRegion>;
 
@@ -59,15 +59,15 @@ export function SynchronizedReferenceTwin({ motion, profile, constraints, onCali
       </div>
     </div>
     {!profile ? <div className={styles.unavailableComparison}>
-      <section className={styles.panel} aria-label="Original therapist skeletal reference"><h3>Therapist reference · projected 2D · Anatomical {motion.affectedSide}</h3><ReferenceMotionPlayer motion={motion}/></section>
+      <section className={styles.panel} aria-label="Original therapist skeletal reference"><h3>Therapist reference · projected 2D · Anatomical {motion.affectedSide}</h3><ReferenceMotionPlayer motion={motion} manageFullscreen={false} comparisonLayout/></section>
       <div className={styles.calibrationNotice} role="status"><div><strong>Personalised model needs calibration</strong><p>Play the original 2D reference now. Calibrate from a comfortable neutral pose to unlock your proportional model and synchronized 3D playback.</p></div><button type="button" className="auth-submit" onClick={onCalibrate}>Calibrate your body</button></div>
     </div>
       : <div className={view === "side-by-side" ? styles.comparison : styles.comparisonFocus}>
-        {view === "side-by-side" && <section className={styles.panel} aria-label="Original therapist skeletal reference"><h3>Therapist reference · projected 2D</h3><ReferenceMotionPlayer motion={motion} synchronized={sync} /></section>}
+        {view === "side-by-side" && <section className={styles.panel} aria-label="Original therapist skeletal reference"><h3>Therapist reference · projected 2D</h3><ReferenceMotionPlayer motion={motion} synchronized={sync} manageFullscreen={false} comparisonLayout/></section>}
         <section className={styles.panel} aria-label="Patient personalized proportional twin"><h3>Your calibrated movement model · anatomical {motion.affectedSide}</h3>
-          <DigitalTwinViewer profile={profile} motion={motion} constraints={constraints} playing={playing} synchronized={twinSync} />
+          <DigitalTwinViewer profile={profile} motion={motion} constraints={constraints} playing={playing} synchronized={twinSync} manageFullscreen={false} comparisonLayout />
         </section>
-        {view === "overlay" && <section className={styles.panel}><h3>Original therapist reference</h3><ReferenceMotionPlayer motion={motion} synchronized={sync} /></section>}
+        {view === "overlay" && <section className={styles.panel}><h3>Original therapist reference</h3><ReferenceMotionPlayer motion={motion} synchronized={sync} manageFullscreen={false} comparisonLayout/></section>}
       </div>}
     {profile && <div className={styles.sharedControls} aria-label="Synchronized playback controls">
       <button type="button" className="auth-submit" onClick={() => setRunning(!playing)}>{playing ? "Pause both views" : position >= motion.durationMs ? "Replay both views" : "Play both views"}</button>

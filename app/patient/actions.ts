@@ -7,7 +7,7 @@ import { getServerSupabaseClient } from "@/lib/supabase/server";
 import { getPatientPrescriptionContext, toSessionPersistenceRows } from "@/lib/services/workflows";
 import { sessionSummarySchema, validatePatientSessionSummary } from "@/lib/services/movement-validation";
 import { patientConcernInputSchema } from "@/lib/services/workflow-schemas";
-import { parseDigitalTwinProfile } from "@/lib/services/digital-twin-profile";
+import { normalizePersistedTimestamp, parseDigitalTwinProfile } from "@/lib/services/digital-twin-profile";
 import { CALIBRATION_MIN_FRAMES } from "@/lib/twin/calibration";
 
 export type SaveSessionResult = { ok: true; sessionId: string } | { ok: false; message: string };
@@ -30,11 +30,12 @@ export async function savePatientCalibration(value: unknown): Promise<{ ok: true
     const { data, error } = await supabase.from("digital_twins").upsert({ patient_id: patient.data.id,
       proportions: validated.proportions, calibrated_at: validated.calibratedAt, schema_version: validated.schemaVersion },
     { onConflict: "patient_id" }).select("patient_id, calibrated_at").maybeSingle();
-    if (error || !data || data.patient_id !== patient.data.id) return { ok: false, message: "Kinora could not save calibration. Your pose draft remains on this page; retry when your connection is available." };
+    const calibratedAt = data?.calibrated_at ? normalizePersistedTimestamp(data.calibrated_at) : null;
+    if (error || !data || data.patient_id !== patient.data.id || !calibratedAt) return { ok: false, message: "Kinora could not save calibration. Your pose draft remains on this page; retry when your connection is available." };
     revalidatePath("/patient");
     revalidatePath(`/therapist/patients/${patient.data.id}`);
     revalidatePath("/therapist");
-    return { ok: true, calibratedAt: data.calibrated_at };
+    return { ok: true, calibratedAt };
   } catch {
     return { ok: false, message: "Kinora could not save calibration. Your pose draft remains on this page; retry when your connection is available." };
   }

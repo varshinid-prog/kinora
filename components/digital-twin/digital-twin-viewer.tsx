@@ -56,7 +56,7 @@ function renderRig(rig: Rig, pose: RetargetedPose, renderer: THREE.WebGLRenderer
   renderer.render(scene, camera);
 }
 
-export function DigitalTwinViewer({ profile, motion, constraints, playing = false, onReady, onPlaybackEnd, onError, synchronized }: DigitalTwinViewerProps & { synchronized?: SynchronizedPlayback }) {
+export function DigitalTwinViewer({ profile, motion, constraints, playing = false, onReady, onPlaybackEnd, onError, synchronized, manageFullscreen = true, comparisonLayout = false }: DigitalTwinViewerProps & { synchronized?: SynchronizedPlayback; manageFullscreen?: boolean; comparisonLayout?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const renderer = useRef<THREE.WebGLRenderer | null>(null);
   const scene = useRef<THREE.Scene | null>(null);
@@ -201,15 +201,19 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
   }, [synchronized?.positionMs, synchronized?.playing, validatedMotion, validatedProfile, constraints]);
 
   if (!validatedProfile) return <p className={styles.fallback} role="status">A valid patient calibration is required for the proportional 3D preview. The live 2D movement assessment can still be used.</p>;
-  return <FullscreenRegion label="personalized three-dimensional movement model" className={styles.fullscreen}><section className={styles.viewer} aria-label="Patient-specific proportional movement preview">
+  const viewer = <section className={styles.viewer} aria-label="Patient-specific proportional movement preview">
     <div className={styles.toolbar}>
       <label htmlFor="twin-view">View angle</label>
       <select id="twin-view" value={view} onChange={(event) => setView(event.target.value as View)}><option value="front">Front</option><option value="quarter">Quarter turn</option><option value="side">Side</option></select>
       {motion && <span>{validatedMotion ? `${validatedMotion.affectedSide === "bilateral" ? "Both anatomical arms" : `Anatomical ${validatedMotion.affectedSide} arm`} · reference timing preserved${constraints ? " · prescribed range applied" : ""}` : "Reference preview unavailable"}</span>}
     </div>
-    <div className={styles.surface} ref={host} aria-busy={!ready && !problem}>{!ready && !problem && <span role="status">Preparing proportional model…</span>}</div>
+    <div className={styles.surfaceWrap}>
+      <div className={`${styles.surface} ${comparisonLayout ? "kinora-comparison-stage" : ""}`} ref={host} aria-busy={!ready && !problem} />
+      {!ready && !problem && <span className={styles.loading} role="status">Preparing proportional model…</span>}
+    </div>
     {problem && <div className={styles.error} role="alert"><p>{problem}</p><button type="button" className="auth-submit" onClick={() => { setProblem(""); setReady(false); setRetryKey((value) => value + 1); }}>Retry 3D preview</button></div>}
     {!motion && <p className={styles.caption}>Neutral procedural model · relative proportions only · not an anatomical reconstruction.</p>}
     {motion && !validatedMotion && <p className={styles.caption} role="status">The stored reference is invalid or incompatible; the model remains in a neutral pose.</p>}
-  </section></FullscreenRegion>;
+  </section>;
+  return manageFullscreen ? <FullscreenRegion label="personalized three-dimensional movement model" className={styles.fullscreen}>{viewer}</FullscreenRegion> : viewer;
 }

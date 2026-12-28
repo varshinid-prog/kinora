@@ -62,9 +62,9 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
       {!profile && <div className={styles.calibrationNotice} role="status"><p>Live camera practice and the 2D reference remain available. Calibrate to add a patient-proportioned phase-matched target.</p><button type="button" className={styles.calibrateButton} disabled={sessionActive} onClick={() => setShowCalibration(true)}>Calibrate your body</button></div>}
       <FullscreenRegion label="Patient practice camera and therapist reference" className={styles.liveFullscreen}>
         <div className={practiceView === "side-by-side" || !profile ? styles.liveComparison : styles.liveSingle}>
-          {(practiceView === "side-by-side" || !profile) && referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · Anatomical {referenceMotion.affectedSide}</h3><ReferenceMotionPlayer motion={referenceMotion}/></div>}
+          {(practiceView === "side-by-side" || !profile) && referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · Anatomical {referenceMotion.affectedSide}</h3><ReferenceMotionPlayer motion={referenceMotion} manageFullscreen={false} comparisonLayout/></div>}
           <div className={styles.livePanel}><h3>Your live movement · solid actual skeleton{profile ? " · dashed phase target" : ""}</h3>
-            <LiveExerciseSession prescription={prescription} referenceMotion={referenceMotion ?? undefined} twinProfile={profile ?? undefined} onSessionComplete={(summary) => { setPracticeResult(summary); }} onActivityChange={setSessionActive} startLabel="Start practice"/>
+            <LiveExerciseSession prescription={prescription} referenceMotion={referenceMotion ?? undefined} twinProfile={profile ?? undefined} onSessionComplete={(summary) => { setPracticeResult(summary); }} onActivityChange={setSessionActive} startLabel="Start practice" manageFullscreen={false} comparisonLayout/>
           </div>
         </div>
       </FullscreenRegion>
@@ -75,8 +75,8 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
       {!profile && <div className={styles.calibrationNotice} role="status"><p>Assessment works without calibration. The personalized target overlay is not available until calibration is saved.</p><button type="button" className={styles.calibrateButton} disabled={sessionActive} onClick={() => { setMode("learn"); setShowCalibration(true); }}>Calibrate your body</button></div>}
       <FullscreenRegion label="Assessed exercise and movement reference" className={styles.liveFullscreen}>
         <div className={styles.liveComparison}>
-          {referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · visual guidance only</h3><ReferenceMotionPlayer motion={referenceMotion}/></div>}
-          <div className={styles.livePanel}><h3>Your assessed session</h3><LiveSessionHost prescription={prescription} referenceMotion={referenceMotion} twinProfile={profile} onActivityChange={setSessionActive}/></div>
+          {referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · visual guidance only</h3><ReferenceMotionPlayer motion={referenceMotion} manageFullscreen={false} comparisonLayout/></div>}
+          <div className={styles.livePanel}><h3>Your assessed session</h3><LiveSessionHost prescription={prescription} referenceMotion={referenceMotion} twinProfile={profile} onActivityChange={setSessionActive} manageFullscreen={false} comparisonLayout/></div>
         </div>
       </FullscreenRegion>
     </section>}

@@ -11,6 +11,12 @@ describe("persisted DigitalTwinProfile boundary", () => {
     });
   });
 
+  it("normalizes the offset timestamp returned by PostgREST before exposing the profile to the renderer", () => {
+    const parsed = parseDigitalTwinProfile("4a634bdc-c364-463d-bc7d-df26624fa13d", proportions,
+      "2026-12-28T09:23:59.430+00:00", "1.0.0");
+    expect(parsed?.calibratedAt).toBe("2026-12-28T09:23:59.430Z");
+  });
+
   it("rejects stale versions, malformed ratios, sample counts and timestamps", () => {
     expect(parseDigitalTwinProfile("4a634bdc-c364-463d-bc7d-df26624fa13d", proportions, calibratedAt, "0.9.0")).toBeNull();
     expect(parseDigitalTwinProfile("4a634bdc-c364-463d-bc7d-df26624fa13d", { ...proportions, upperArmLengthRatio: 0 }, calibratedAt, "1.0.0")).toBeNull();
