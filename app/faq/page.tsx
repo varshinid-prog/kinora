@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicShell } from "@/components/site/public-shell";
+import { publicPageMetadata } from "@/lib/site/public-metadata";
 
-export const metadata: Metadata = { title: "How Kinora works", description: "Answers about Kinora’s therapist-guided rehabilitation prototype, camera processing, movement estimates and account access." };
+export const metadata: Metadata = publicPageMetadata("/faq", "How Kinora works", "Answers about Kinora’s therapist-guided rehabilitation prototype, camera processing, movement estimates and account access.");
 
 const answers = [
   ["What is Kinora?", "Kinora is a prototype workspace connecting a physiotherapist’s exercise prescription and pose-only reference with a patient’s guided movement session and the therapist’s review."],

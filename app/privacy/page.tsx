@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/site/public-shell";
 import { CopySectionLink } from "@/components/site/copy-section-link";
+import { publicPageMetadata } from "@/lib/site/public-metadata";
 
-export const metadata: Metadata = { title: "Privacy policy draft", description: "A prototype privacy draft describing Kinora accounts, camera processing, stored movement data and optional public-site analytics." };
+export const metadata: Metadata = publicPageMetadata("/privacy", "Privacy policy draft", "A prototype privacy draft describing Kinora accounts, camera processing, stored movement data and optional public-site analytics.");
 
 export default function PrivacyPage() {
   return <PublicShell><main id="main-content" className="public-main legal-main"><p className="eyebrow">KINORA · PRIVACY</p><h1>Privacy, in plain terms.</h1><p className="legal-status">Prototype policy draft · Last updated 26 December 2026 · Owner and legal review required before real patient use.</p>

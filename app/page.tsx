@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { PublicShell } from "@/components/site/public-shell";
-import { PRODUCT_DESCRIPTION } from "@/lib/brand";
+import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from "@/lib/brand";
+import { publicPageMetadata } from "@/lib/site/public-metadata";
+
+export const metadata = publicPageMetadata("/", PRODUCT_NAME, PRODUCT_DESCRIPTION);
 
 export default function Home() {
   return <PublicShell className="home-site"><main id="main-content">

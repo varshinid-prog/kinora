@@ -1,6 +1,15 @@
-# Kinora demo guide
+# Kinora demonstration and physical acceptance guide
 
-Use the fictional accounts below and synthetic movement only. Run the local app on `http://localhost:3000`; use an HTTPS preview only after it has been reviewed. Camera access outside localhost requires HTTPS. Do not enter real patient information.
+Use only the four fictional accounts below. Do not enter real patient information. Camera access is allowed on `localhost` or HTTPS; Vercel production must use HTTPS.
+
+## URLs
+
+- Local app: `http://localhost:3000`
+- Local sign-in: `http://localhost:3000/login`
+- Intended production app: `https://kinora-rehab.vercel.app`
+- Intended production sign-in: `https://kinora-rehab.vercel.app/login`
+
+**Production status:** as checked on 2026-12-28, the new Vercel URL responds but still serves the older “PROJECT FOUNDATION” page, not the integrated app on `feature/final-integration`. Do not use it for the final demo until the owner has manually deployed the reviewed application and verified its source commit and smoke tests. The existing previous Vercel host remains in the Supabase redirect allowlist during transition.
 
 ## Local startup
 
@@ -10,52 +19,68 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`, then `http://localhost:3000/login`. The public site, FAQ, privacy draft and terms draft are available at `/`, `/faq`, `/privacy` and `/terms`. Use `/search` for public information and signed-in role-authorised results. Do not use the deployment URL for this branch; no production deployment was made.
+Open `http://localhost:3000`. Public routes are `/`, `/faq`, `/privacy`, `/terms`, and `/search`. The local app is connected to the existing Kinora Supabase project when the local public Supabase URL and publishable key are configured. Do not use a production deployment for this branch until its owner has reviewed and deployed it.
 
-## Fictional account emails and passwords
+## Fictional accounts and secure credential access
 
-- Therapist: `therapist@kinora.example` (Dr. Meera)
-- Patient: `patient@kinora.example` (Alex)
-- Unrelated patient for isolation checks: `patient.other@kinora.invalid`
-- Unrelated therapist for isolation checks: `therapist.other@kinora.invalid`
+- Therapist: `therapist@kinora.example` — Dr. Meera
+- Primary patient: `patient@kinora.example` — Alex
+- Isolation-test patient: `patient.other@kinora.invalid`
+- Isolation-test therapist: `therapist.other@kinora.invalid`
 
-To choose or reset the primary demo passwords, run `node scripts/set-kinora-demo-credentials.mjs` from the repository in macOS Terminal. Enter a password of at least six characters for each account at the hidden prompts. The local command updates only the two fictional primary accounts, confirms their emails without sending mail, and checks password sign-in. It reads the trusted admin key directly from the approved local Keychain item `Kinora Milestone 3 Auth Admin`; it never displays or writes the key or either password. Do not run the command in a shared terminal or capture its input. For routine demos, use the browser’s password manager to save/autofill the accounts. Never put passwords in chat, source files, docs or shared terminal output.
+For routine demonstrations, use the browser password manager. At the local sign-in form, use the exact email address, save the password in the browser's private password manager when prompted, and use autofill for later demonstrations. The form labels the email as a username and the password field uses `current-password` autocomplete. Do not copy passwords into this guide, source, chat, shared terminal output, or public endpoints.
 
-At `/login`, use the exact email addresses above and sign in. The email field is labelled as a username and the password uses `current-password` autocomplete so browser password managers can recognize the form. The app has no public signup or role picker.
+If a primary demo password has to be reset because it is missing from the browser password manager, run `node scripts/set-kinora-demo-credentials.mjs` in macOS Terminal from this repository and enter the new passwords at its hidden prompts. That one-time local administrator operation uses the approved Keychain item; ordinary sign-ins do not require retrieving the admin credential again. The command changes only the two primary fictional accounts and checks their sign-in without printing passwords or the admin key. Save the new values to the browser password manager before ending the reset session. Do not reset the two isolation-test accounts.
 
-## Walkthrough
+At `/login`, sign in with an email and password. There is no public signup or role picker; account role comes from its trusted protected profile.
 
-1. Sign in as `therapist@kinora.example` and open **Patients → Alex**.
-2. Choose **Create assignment**. Configure the affected side, instructions, target range, prescribed maximum, repetitions/sets and optional quality rules.
-3. Record one complete reference repetition, review its pose-only playback and accept it. Save the assignment. A success message appears on Alex’s therapist record. The accepted reference remains on the form after a save error or timeout; retry with the same reference to return the existing assignment without creating a duplicate. The saved reference is available from the patient exercise page.
-4. Sign out, then sign in as `patient@kinora.example` (Alex). Open the assigned exercise. Choose **Calibrate your body** directly from the exercise page when the personalized model is unavailable. Place the camera at shoulder height, stand far enough away to keep shoulders, hips, elbows and wrists visible, use even front lighting, face the camera and hold a comfortable neutral position. Follow the visible reliable-sample count and tracking quality. During collection the start control reads **Collecting samples**. If the count stays at zero, use the displayed reason: reposition missing joints, improve clarity for joints below the 75% confidence threshold, or return to a comfortable neutral pose. When stable samples are ready, the live preview stays on while you review and save; it is not saved automatically. Retry permission/model failures or cancel safely. Save the accepted relative profile; the model should appear immediately and remain available after page refresh or a later sign-in. Recalibration remains available. The dashboard and assigned-exercise calibration use the same component and requirements. A 2D reference and assessment fallback remain usable without calibration.
-5. In **Learn the movement**, compare the original therapist pose-only recording with the patient's calibrated proportional 3D twin. The reference and model animate from one shared clock; play, pause, replay, scrub and change speed from the shared controls. Switch the model between **Front** and **Side**; the selected angle does not reset playback. The personalized model uses the saved profile and prescription limits. Fullscreen expands both views and the shared controls together. If WebGL is unavailable, use 2D reference playback and the live assessment fallback.
-6. In **Practice**, both the reference and camera remain visible in **Side by side** and **Combined overlay**. The live view shows actual tracked joints in a solid line and, when calibration and tracking are valid, a phase-matched target retargeted from the therapist reference in a dashed line. Without calibration, the camera and actual skeleton remain available and the target is withheld. Practice is not saved to session history or progress. Read the large instruction above the camera and use the angle, repetition, tracking and movement guidance; mirrored video does not relabel anatomical left/right.
-7. In **Start assessed session**, follow the prescription and keep the prescribed arm, shoulders and hips visible. The live view shows observed angle, target range and maximum, set/repetition progress, movement phase, supported compensation warnings and tracking quality. Confidence loss abstains from comparison and pauses assessment. The therapist reference is visual guidance; rule-based observations are reported separately and no similarity score is calculated. Finish the session to save observations.
-8. Return to the therapist account and review per-repetition observed angles, target and limit flags, tracking quality, compensation events and feedback. Open **Progress observations** for trends grouped by prescription.
-7. Sign in as the patient, submit a concern with optional session association, then return to the therapist and review/respond on **Patient concerns**. The patient can see the response.
+## Therapist demonstration
 
-9. Use the fullscreen control on camera, reference, calibration, twin and live exercise surfaces. Escape exits native fullscreen; the viewport fallback uses its minimise button. Fullscreen should preserve camera/session/playback state.
-10. From either workspace, use Search to find only content available to that role. Search sends the text in a server action request body, not in the URL; the authenticated Supabase session and RLS decide private results.
-11. Toggle System/Light/Dark from the header. Open Cookie choices in the footer, reject optional analytics, reload and confirm the choice persists; accepting optional analytics does not enable the provider unless `NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS=true` is configured.
-12. Print a therapist report using the browser print command. Legal section links can be copied with the section’s **Copy section link** button.
+1. Sign in as `therapist@kinora.example` at `http://localhost:3000/login` (or the production `/login` only after final deployment checks).
+2. Open **Patients → Alex** and choose **Create assignment**.
+3. Set supported shoulder abduction, anatomical side, patient instructions, target range, prescribed maximum, repetitions/sets, and supported quality rules.
+4. Start the reference recorder, capture one complete neutral → raise → return repetition, review it, and accept it. In this prototype only the validated pose sequence is saved; no video is recorded or uploaded.
+5. Select **Save reference and assign exercise**. Confirm the success message and that the assignment appears on Alex's record. If saving times out or fails, the accepted reference stays available for retry. Check for the success state before retrying; the same reference retry is idempotent.
+6. Later, open the patient's session review and progress observations. Confirm the review is for Alex and the selected prescription. A progress trend is descriptive prototype data, not evidence of clinical recovery.
+7. Under **Patient concerns**, open a fictional concern, review the original message, and enter a therapist response. Confirm that Alex can see the response. Do not use real symptoms or names.
+
+## Patient demonstration
+
+1. Sign out and sign in as `patient@kinora.example` (Alex). Open the therapist-assigned shoulder exercise.
+2. Choose **Calibrate your body** if there is no saved profile. Give the browser camera permission and follow the specific rejection guidance. Calibration needs a clear front-facing neutral pose and 20 accepted reliable samples; it does not invent proportions. Review the generated relative profile before saving. Refresh and confirm the same patient calibration persists.
+3. In **Learn the movement**, compare the saved therapist pose-only reference with the calibrated proportional model. Use the shared play/pause, replay, timeline and speed controls. Switch the model **Front**/**Side**. The two views share playback timing; angle changes should not restart playback. The model is a relative visual aid, not anatomical reconstruction.
+4. In **Practice**, verify the therapist reference and live camera remain visible in **Side by side** and **Combined overlay**. The solid line is tracked pose; the dashed phase target is only available when patient calibration and live tracking are valid. Side by side still works without calibration. Practice is not written to session history or progress.
+5. In **Start assessed session**, check current instruction, prescribed target and maximum, repetitions/sets, angle, tracking status and supported compensation feedback. Follow the prescribed comfortable movement and stop if there is discomfort. Low confidence pauses assessment; it must not guess. Finish the session to save the structured observations.
+6. Sign out and return as the therapist. Open Alex's session to verify the saved counts, target/limit flags, tracking quality, observed angles, supported compensation events and feedback. Check **Progress observations**. Then return as Alex and submit a fictional patient concern if testing that flow.
+
+## Physical acceptance checklist
+
+Automated tests and synthetic inputs do not replace a real webcam check. The project owner should complete this checklist with the fictional accounts, a consenting healthy volunteer, comfortable clinician-prescribed movement only, and no real patient details.
+
+1. Confirm permission-denied and retry behavior, then grant camera access on localhost/HTTPS. Verify camera preview and tracking start, and camera tracks release after cancel, stop, route exit and unmount.
+2. Record, review and assign a therapist reference. Confirm the right patient receives that reference and prescription. Test one offline/failed save, recovery and retry without duplicate assignment.
+3. Calibrate the patient from a front-facing neutral pose with shoulders, hips, elbows and wrists visible. Confirm the sample counter advances, inspect the profile, save, refresh and sign out/in. Verify the personalized twin unlocks for Alex and not for unrelated accounts.
+4. Verify Learn playback synchronizes the original reference and twin through play, pause, replay, seek and speed changes. Switch Front/Side while playing; verify same playback time and anatomical side.
+5. In Practice, check actual skeleton and phase-matched target together in Combined overlay. Check both in Side by side without requiring calibration. Obscure a required landmark and confirm target comparison abstains and tracking guidance is clear. Confirm practice creates no saved session/progress.
+6. In Assessed, perform comfortable repetitions. Check angle, target and prescribed maximum, set/repetition count, supported compensation warnings, pause on tracking loss, and discomfort stop. Verify a completed assessment saves once and is visible to the assigned therapist.
+7. Test network interruption during assessed save and retry the same payload. Confirm an understandable unsaved state and no duplicate session/repetition records.
+8. Check Learn, Practice and Assessed fullscreen at desktop and mobile landscape. Confirm views, guidance, controls and essential metrics fit; Escape/minimise restores the page without restarting playback or camera.
+9. Review light/dark themes, focus order, no horizontal overflow, readable button labels and panel resizing at 375, 768, 1024 and 1440 CSS pixels.
+10. Submit and respond to a fictional concern; confirm the unrelated patient and therapist cannot access another relationship's records.
+
+These checks establish engineering behavior only. Camera-derived angles, compensation flags and proportions are not clinical ground truth, and this prototype has no clinical validation.
 
 ## Troubleshooting
 
-- **Login fails:** check the email spelling, confirm that the browser password manager has the current password, and verify the account role/profile is provisioned. An administrator can rerun the local credential command above; never send a password in chat.
-- **Camera permission denied:** allow the browser camera for localhost/HTTPS, then retry. If the browser does not offer permission or no camera exists, the live assessment cannot run.
-- **Tracking is limited/lost:** move back, face the camera, ensure the whole relevant arm and torso are visible, and improve lighting. Assessment pauses when required landmarks are not reliable.
-- **Network fails during save:** the result remains in memory and tab-scoped `sessionStorage` for retry. Keep the tab open, restore connectivity and select **Retry saving this session**. A page refresh in that tab may recover the draft. Closing the tab/browser or clearing site storage can lose an unsaved draft. Server persistence uses the stable session ID and exact-payload retry check to prevent duplicates.
-- **Exercise assignment takes too long:** after eight seconds the form returns to a retryable error and keeps the accepted reference. Check the therapist patient record for a success confirmation before retrying; the same accepted reference is idempotent and cannot create a second assignment for that patient.
-- **Reference capture is interrupted:** stop, correct camera placement and record again. An incomplete attempt is not assigned.
-- **Calibration is rejected:** face the camera squarely, keep both arms relaxed and fully visible, improve lighting, and hold still. The profile requires repeated high-confidence samples; a failed save can be retried without recapturing while the tab remains open.
-- **3D preview is unavailable:** use the projected 2D reference and existing live movement assessment. WebGL failure does not block a live session. If calibration is shown as Recorded but the twin is unavailable after refresh, reload once; if the issue remains, report it with the browser console because the patient profile must validate before the model can render.
-- **The assigned exercise appears missing:** confirm Alex is signed in, reload the patient dashboard and open the assignment. If the assignment exists but the 3D twin does not, confirm the patient's saved calibration on the dashboard before recalibrating; calibration is patient-specific and an existing saved profile should survive refresh.
-- **The updated exercise UI is not visible locally:** stop the stale Next.js development server and restart `npm run dev` from this checkout, then reload the patient exercise route.
-- **The model angle changed but the animation restarted:** changing Front/Side should only move the existing Three.js camera. If playback restarts, reload the exercise page and report the browser console; this is not intended behavior.
-- **Search result unavailable:** retry with 2–80 characters. Private results come from the current signed-in role; an unavailable account service does not expose other users’ data.
-- **Theme or cookie choice did not persist:** check browser storage settings. Essential sign-in remains separate from optional analytics consent.
+- **Login fails:** check exact email spelling and browser password-manager entry. Confirm the user remains a fictional account with its trusted profile. Reset only the primary therapist/patient using the local hidden-prompt command above; do not use a public signup or role selector.
+- **New production URL shows “PROJECT FOUNDATION” or `/login` is unavailable:** Vercel is still serving an older deployment. Use localhost for this acceptance pass. The project owner must verify the Vercel project/domain and manually deploy the reviewed integration before using the production URL.
+- **Camera does not start:** allow camera access on localhost/HTTPS. The browser may not offer camera access on ordinary HTTP hosts. Retry after permission is granted; camera/model errors are separate.
+- **Calibration sample count stays low:** follow the displayed reason, center the full upper body, improve lighting, face the camera and hold a comfortable neutral posture. Do not loosen the confidence or stability requirement.
+- **Tracking is limited/lost:** bring the shoulders, hips and prescribed arm back into view. Assessment pauses when required landmarks are unreliable.
+- **Save fails:** keep the tab open. Assignment retry retains the accepted reference; assessed session retry retains the same summary in memory/session storage. Confirm whether the success message appeared before retrying. Closing the tab or clearing storage can lose an unsaved session draft.
+- **3D twin is unavailable:** confirm Alex has a valid saved calibration. Use the original 2D reference and live assessment fallback while investigating WebGL/model errors.
+- **Updated local route is missing:** restart `npm run dev` from this checkout and reload `http://localhost:3000`.
 
-## Prototype boundaries
+## Known limitations
 
-The movement engine supports clinician-approved front-view shoulder abduction. Camera-derived angles, compensation flags and calibration proportions are estimates, not clinical measurements or validated treatment decisions. The procedural model is a relative-proportion visual aid, not anatomical reconstruction. The therapist demonstration remains an original projected 2D pose-only recording. When calibration and tracking are valid, a separate retargeted phase guide appears with the live skeleton and stays within prescription limits; it does not produce a numeric similarity score. Do not infer recovery from an upward trend. The software is not an emergency service.
+The new public Vercel alias still serves the older foundation page; the previous alias returned Vercel `404: NOT_FOUND`. The Vercel dashboard was signed out during this preparation pass. Vercel environment values, exact domain attachment, production branch and manual-promotion settings still require owner dashboard verification. Supabase Auth's Site URL and allowlist are updated. There is no public contact email or telephone link; the privacy and terms drafts say that a public support contact has not been established. No physical camera test, live camera overlay, assessed session, therapist review after a new session, production deployment, or clinical validation is claimed here.

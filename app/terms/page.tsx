@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/site/public-shell";
 import { CopySectionLink } from "@/components/site/copy-section-link";
+import { publicPageMetadata } from "@/lib/site/public-metadata";
 
-export const metadata: Metadata = { title: "Terms of use draft", description: "Prototype terms for authorised Kinora therapist and patient demonstrations, including camera and movement estimate limitations." };
+export const metadata: Metadata = publicPageMetadata("/terms", "Terms of use draft", "Prototype terms for authorised Kinora therapist and patient demonstrations, including camera and movement estimate limitations.");
 
 export default function TermsPage() {
   return <PublicShell><main id="main-content" className="public-main legal-main"><p className="eyebrow">KINORA · TERMS</p><h1>Terms for a prototype.</h1><p className="legal-status">Prototype terms draft · Last updated 26 December 2026 · Owner and legal review required before real patient use.</p>
