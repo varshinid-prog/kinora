@@ -60,5 +60,14 @@ export const prescriptionStatusInputSchema = z.object({
   status: z.enum(["active", "paused", "completed", "cancelled"]),
 });
 
+export const prescriptionEditInputSchema = z.object({
+  patientId: z.uuid(),
+  prescriptionId: z.uuid(),
+  title: z.string().trim().min(3, "Enter an exercise name.").max(120, "Keep the exercise name under 120 characters."),
+  instructions: z.string().trim().min(8, "Add clear instructions for the exercise.").max(3000, "Keep instructions under 3,000 characters."),
+  patientInstructions: z.string().trim().max(3000, "Keep patient instructions under 3,000 characters."),
+  constraints: exerciseConstraintsSchema,
+}).strict();
+
 export type TherapistPatientInput = z.infer<typeof therapistPatientInputSchema>;
 export type ExerciseAssignmentInput = z.infer<typeof exerciseAssignmentInputSchema>;

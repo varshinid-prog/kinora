@@ -34,6 +34,15 @@ describe("movement workflow validation", () => {
     expect(validatePatientSessionSummary({ ...summary(), prescriptionId: "399b6511-9c2c-451e-9413-c643db9bde95" }, prescription.patientId, prescription).ok).toBe(false);
   });
 
+  it("validates a running session against its captured prescription limits after the active plan changes", () => {
+    const captured = { title: "Shoulder abduction", instructions: "Raise slowly and lower with control.",
+      patientInstructions: "Stand comfortably facing the camera.", exerciseType: "shoulder_abduction" as const,
+      affectedSide: "left" as const, cameraView: "front" as const,
+      constraints: { ...prescription.constraints, repetitions: 5, sets: 2 }, referenceMotionId: null };
+    expect(validatePatientSessionSummary({ ...summary(), prescriptionSnapshot: captured }, prescription.patientId, prescription).ok).toBe(true);
+    expect(validatePatientSessionSummary({ ...summary(), prescriptionSnapshot: { ...captured, affectedSide: "right" } }, prescription.patientId, prescription).ok).toBe(false);
+  });
+
   it("rejects inconsistent counts, timing, measurements and feedback", () => {
     const base = summary();
     expect(validatePatientSessionSummary({ ...base, targetMetRepetitions: 0 }, prescription.patientId, prescription).ok).toBe(false);

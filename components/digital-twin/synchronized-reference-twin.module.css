@@ -19,9 +19,9 @@
 .fallback { border-top: 1px solid var(--line); padding-top: 1rem; color: var(--ink-soft); }
 .fallback h2 { color: var(--ink); }
 .lesson[data-fullscreen-active="true"] .comparison { align-items: stretch; }
-.lesson[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: clamp(240px, 38vh, 420px); min-height: 240px; aspect-ratio: 16 / 9; }
+.lesson[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: clamp(280px, 44vh, 760px); min-height: 280px; aspect-ratio: 16 / 9; }
 .lesson[data-fullscreen-active="true"] .sharedControls { grid-template-columns: auto auto minmax(12rem,1fr) auto; padding: .75rem 1rem; background: var(--paper); border: 1px solid var(--line); }
 .lesson[data-fullscreen-active="true"] .sharedControls { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
-@media (max-width: 800px) { .comparison, .unavailableComparison { grid-template-columns: minmax(0,1fr); } .sharedControls { grid-template-columns: repeat(2,minmax(0,1fr)); } .lesson[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(32vh, 320px); min-height: 190px; } }
+@media (max-width: 800px) { .comparison, .unavailableComparison { grid-template-columns: minmax(0,1fr); } .sharedControls { grid-template-columns: repeat(2,minmax(0,1fr)); } .lesson[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(36vh, 440px); min-height: 220px; } }
 @media (max-width: 520px) { .heading { padding-inline-end: 0; } .sharedControls { grid-template-columns: minmax(0,1fr); } .sharedControls > * { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .lesson * { scroll-behavior: auto; } }

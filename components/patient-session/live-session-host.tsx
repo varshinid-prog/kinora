@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { LiveExerciseSession } from "@/components/movement-engine";
-import type { DigitalTwinProfile, ExercisePrescription, MovementIntegrationError, ReferenceMotion, SessionSummary } from "@/types/contracts";
+import type { DigitalTwinProfile, ExercisePrescription, MovementIntegrationError, PrescriptionHistorySnapshot, ReferenceMotion, SessionSummary } from "@/types/contracts";
 import { savePatientSession } from "@/app/patient/actions";
 import { sessionSummarySchema } from "@/lib/services/movement-validation";
 
-export function LiveSessionHost({ prescription, referenceMotion, twinProfile, onActivityChange, manageFullscreen = true, comparisonLayout = false }: { prescription: ExercisePrescription; referenceMotion: ReferenceMotion | null; twinProfile: DigitalTwinProfile | null; onActivityChange?: (active: boolean) => void; manageFullscreen?: boolean; comparisonLayout?: boolean }) {
+export function LiveSessionHost({ prescription, referenceMotion, twinProfile, historySnapshot, onActivityChange, manageFullscreen = true, comparisonLayout = false }: { prescription: ExercisePrescription; referenceMotion: ReferenceMotion | null; twinProfile: DigitalTwinProfile | null; historySnapshot: PrescriptionHistorySnapshot; onActivityChange?: (active: boolean) => void; manageFullscreen?: boolean; comparisonLayout?: boolean }) {
   const [hydrated, setHydrated] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [recovered, setRecovered] = useState(false);
@@ -67,12 +67,13 @@ export function LiveSessionHost({ prescription, referenceMotion, twinProfile, on
   }, [storageKey]);
 
   const complete = useCallback(async (summary: SessionSummary) => {
-    setSummaryPreview(summary);
-    setUnsaved(summary);
+    const completed = { ...summary, prescriptionSnapshot: historySnapshot };
+    setSummaryPreview(completed);
+    setUnsaved(completed);
     setEngineError(null);
-    const savedNow = await persist(summary);
+    const savedNow = await persist(completed);
     if (!savedNow) throw new Error("Session observations could not be saved. The result is retained for retry.");
-  }, [persist]);
+  }, [historySnapshot, persist]);
 
   const handleEngineError = useCallback((problem: MovementIntegrationError) => setEngineError(problem), []);
 

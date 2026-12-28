@@ -4,13 +4,25 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getPlatformAccount } from "@/lib/supabase/account";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
-import { exerciseAssignmentInputSchema, prescriptionStatusInputSchema, therapistConcernReviewSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
-import { validateReferenceForAssignment } from "@/lib/services/movement-validation";
+import { exerciseAssignmentInputSchema, prescriptionEditInputSchema, prescriptionStatusInputSchema, therapistConcernReviewSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
+import { validateReferenceForAssignment, validateSupportedAbductionConstraints } from "@/lib/services/movement-validation";
 import { AssignmentSaveTimeoutError, withAssignmentSaveTimeout } from "@/lib/services/assignment-timeout";
 
 export interface FormActionState {
   message: string;
   success?: boolean;
+  errors?: Record<string, string>;
+}
+
+function fieldErrors(issues: readonly { path: PropertyKey[]; message: string }[]): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const issue of issues) {
+    const path = issue.path.map(String);
+    const field = path[0] === "constraints" && path[1] === "rules" ? "movementLimitDegrees"
+      : path[0] === "constraints" ? path[1] : path[0];
+    if (field && !errors[field]) errors[field] = issue.message;
+  }
+  return errors;
 }
 
 function stringField(data: FormData, key: string): string {
@@ -152,7 +164,7 @@ async function createExerciseAndAssignBeforeDeadline(formData: FormData, signal:
     constraints,
     referenceMotionId: referenceCheck.motion.id,
   });
-  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Review the exercise and movement limits." };
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Review the exercise and movement limits.", errors: fieldErrors(parsed.error.issues) };
 
   try {
     const { data, error } = await supabase.rpc("create_shoulder_abduction_assignment", {
@@ -184,6 +196,100 @@ async function createExerciseAndAssignBeforeDeadline(formData: FormData, signal:
     if (signal.aborted) throw new AssignmentSaveTimeoutError();
     if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
     return { message: "Kinora could not save this prescription. Check your connection and try again." };
+  }
+}
+
+export async function updateExercisePrescription(_previous: FormActionState, formData: FormData): Promise<FormActionState> {
+  const account = await getPlatformAccount();
+  if (account.status !== "ready" || account.role !== "therapist") return { message: "Your therapist session could not be verified. Sign in again." };
+  const supabase = await getServerSupabaseClient();
+  if (!supabase) return { message: "Prescription editing is unavailable because the platform is not configured." };
+  const movementLimitEnabled = checked(formData, "movementLimitEnabled");
+  const parsed = prescriptionEditInputSchema.safeParse({
+    patientId: stringField(formData, "patientId"),
+    prescriptionId: stringField(formData, "prescriptionId"),
+    title: stringField(formData, "title"),
+    instructions: stringField(formData, "instructions"),
+    patientInstructions: stringField(formData, "patientInstructions"),
+    constraints: {
+      targetMinDegrees: numberField(formData, "targetMinDegrees"),
+      targetMaxDegrees: numberField(formData, "targetMaxDegrees"),
+      targetToleranceDegrees: numberField(formData, "targetToleranceDegrees"),
+      prescribedMaxDegrees: numberField(formData, "prescribedMaxDegrees"),
+      maxTorsoDeviationDegrees: numberField(formData, "maxTorsoDeviationDegrees"),
+      maxElbowFlexionDegrees: numberField(formData, "maxElbowFlexionDegrees"),
+      repetitions: numberField(formData, "repetitions"),
+      sets: numberField(formData, "sets"),
+      holdDurationMs: numberField(formData, "holdDurationMs"),
+      minSpeedDegreesPerSecond: optionalNumberField(formData, "minSpeedDegreesPerSecond"),
+      maxSpeedDegreesPerSecond: optionalNumberField(formData, "maxSpeedDegreesPerSecond"),
+      rules: [
+        { key: "torso_deviation" as const, enabled: checked(formData, "torsoDeviationEnabled") },
+        { key: "elbow_flexion" as const, enabled: checked(formData, "elbowFlexionEnabled") },
+        { key: "movement_limit" as const, enabled: movementLimitEnabled,
+          thresholdDegrees: movementLimitEnabled ? numberField(formData, "movementLimitDegrees") : undefined },
+        { key: "movement_speed" as const, enabled: checked(formData, "movementSpeedEnabled") },
+      ],
+    },
+  });
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Review the prescription fields.", errors: fieldErrors(parsed.error.issues) };
+  const supported = validateSupportedAbductionConstraints(parsed.data.constraints);
+  if (!supported.ok) return { message: supported.message, errors: { targetMaxDegrees: supported.message } };
+  try {
+    const { data, error } = await withAssignmentSaveTimeout(async (signal) => await supabase.rpc("update_shoulder_abduction_prescription", {
+      p_prescription_id: parsed.data.prescriptionId,
+      p_patient_id: parsed.data.patientId,
+      p_title: parsed.data.title,
+      p_instructions: parsed.data.instructions,
+      p_patient_instructions: parsed.data.patientInstructions,
+      p_constraints: parsed.data.constraints,
+    }).abortSignal(signal));
+    if (error || data !== parsed.data.prescriptionId) {
+      if (error?.code === "42501") return { message: "This active prescription is no longer available to your therapist account. Refresh Alex’s plan and try again." };
+      return { message: "Kinora could not save these changes. Your values remain on this page; check the connection and retry." };
+    }
+    revalidatePath(`/therapist/patients/${parsed.data.patientId}`);
+    revalidatePath(`/patient/exercises/${parsed.data.prescriptionId}`);
+    revalidatePath("/patient");
+    redirect(`/therapist/patients/${parsed.data.patientId}?updated=${parsed.data.prescriptionId}`);
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
+    return { message: error instanceof AssignmentSaveTimeoutError
+      ? "Saving took too long. Your values remain on this page. Check the connection and retry."
+      : "Kinora could not save these changes. Your values remain on this page; check the connection and retry." };
+  }
+}
+
+export async function replaceExerciseReference(_previous: FormActionState, formData: FormData): Promise<FormActionState> {
+  const account = await getPlatformAccount();
+  if (account.status !== "ready" || account.role !== "therapist") return { message: "Your therapist session could not be verified. Sign in again." };
+  const supabase = await getServerSupabaseClient();
+  if (!supabase) return { message: "Reference replacement is unavailable because the platform is not configured." };
+  const patientId = stringField(formData, "patientId");
+  const prescriptionId = stringField(formData, "prescriptionId");
+  let reference: unknown;
+  try { reference = JSON.parse(stringField(formData, "referenceMotion")); }
+  catch { return { message: "Record and accept one reference repetition before replacing the current reference." }; }
+  const validated = validateReferenceForAssignment(reference, stringField(formData, "affectedSide"));
+  if (!validated.ok) return { message: `Reference recording rejected: ${validated.message}` };
+  try {
+    const { data, error } = await withAssignmentSaveTimeout(async (signal) => await supabase.rpc("replace_shoulder_abduction_reference", {
+      p_prescription_id: prescriptionId, p_patient_id: patientId, p_reference: validated.motion,
+    }).abortSignal(signal));
+    if (error || data !== validated.motion.id) {
+      return { message: error?.code === "42501"
+        ? "This active prescription is no longer available to your therapist account. Refresh the patient plan and try again."
+        : "Kinora could not replace the reference. The accepted recording is still available here; check the connection and retry." };
+    }
+    revalidatePath(`/therapist/patients/${patientId}`);
+    revalidatePath(`/patient/exercises/${prescriptionId}`);
+    revalidatePath("/patient");
+    redirect(`/therapist/patients/${patientId}?referenceUpdated=${prescriptionId}`);
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
+    return { message: error instanceof AssignmentSaveTimeoutError
+      ? "Replacing the reference took too long. Your accepted recording remains available; check the connection and retry."
+      : "Kinora could not replace the reference. The accepted recording is still available here; check the connection and retry." };
   }
 }
 

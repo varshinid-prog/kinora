@@ -98,8 +98,8 @@ export function DigitalTwinViewer({ profile, motion, constraints, playing = fals
     let localCamera: THREE.PerspectiveCamera;
     let localRig: Rig;
     try {
-      localRenderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "low-power" });
-      localRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      localRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
+      localRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       localRenderer.setClearColor(0x173734, 1);
       localRenderer.outputColorSpace = THREE.SRGBColorSpace;
       localScene = new THREE.Scene();

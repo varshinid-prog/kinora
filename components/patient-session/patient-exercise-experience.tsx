@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { savePatientCalibration } from "@/app/patient/actions";
-import type { DigitalTwinProfile, ExercisePrescription, ReferenceMotion, SessionSummary } from "@/types/contracts";
+import type { DigitalTwinProfile, ExercisePrescription, PrescriptionHistorySnapshot, ReferenceMotion, SessionSummary } from "@/types/contracts";
 import { PatientCalibration } from "@/components/digital-twin/patient-calibration";
 import { SynchronizedReferenceTwin } from "@/components/digital-twin/synchronized-reference-twin";
 import { ReferenceMotionPlayer } from "@/components/movement-engine/reference-motion-player";
@@ -14,10 +14,11 @@ import styles from "./patient-exercise-experience.module.css";
 
 type Mode = PatientExerciseMode;
 
-export function PatientExerciseExperience({ prescription, referenceMotion, initialProfile }: {
+export function PatientExerciseExperience({ prescription, referenceMotion, initialProfile, historySnapshot }: {
   prescription: ExercisePrescription;
   referenceMotion: ReferenceMotion | null;
   initialProfile: DigitalTwinProfile | null;
+  historySnapshot: PrescriptionHistorySnapshot;
 }) {
   const [profile, setProfile] = useState(initialProfile);
   const [mode, setMode] = useState<Mode>("learn");
@@ -77,7 +78,7 @@ export function PatientExerciseExperience({ prescription, referenceMotion, initi
       <FullscreenRegion label="Assessed exercise and movement reference" className={styles.liveFullscreen}>
         <div className={styles.liveComparison}>
           {referenceMotion && <div className={styles.referencePanel}><h3>Therapist reference · visual guidance only</h3><ReferenceMotionPlayer motion={referenceMotion} manageFullscreen={false} comparisonLayout/></div>}
-          <div className={styles.livePanel}><h3>Your assessed session</h3><LiveSessionHost prescription={prescription} referenceMotion={referenceMotion} twinProfile={profile} onActivityChange={setSessionActive} manageFullscreen={false} comparisonLayout/></div>
+          <div className={styles.livePanel}><h3>Your assessed session</h3><LiveSessionHost prescription={prescription} referenceMotion={referenceMotion} twinProfile={profile} historySnapshot={historySnapshot} onActivityChange={setSessionActive} manageFullscreen={false} comparisonLayout/></div>
         </div>
       </FullscreenRegion>
     </section>}

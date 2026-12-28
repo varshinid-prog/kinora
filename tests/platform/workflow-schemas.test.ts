@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exerciseAssignmentInputSchema, patientConcernInputSchema, prescriptionStatusInputSchema, therapistConcernReviewSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
+import { exerciseAssignmentInputSchema, patientConcernInputSchema, prescriptionEditInputSchema, prescriptionStatusInputSchema, therapistConcernReviewSchema, therapistPatientInputSchema } from "@/lib/services/workflow-schemas";
 
 const validAssignment = {
   patientId: "8cf46e13-ea90-4b23-8f46-7c5550f29ea1",
@@ -25,6 +25,15 @@ describe("therapist workflow validation", () => {
   it("requires a valid shoulder abduction envelope", () => {
     expect(exerciseAssignmentInputSchema.safeParse(validAssignment).success).toBe(true);
     expect(exerciseAssignmentInputSchema.safeParse({ ...validAssignment, constraints: { ...validAssignment.constraints, targetMaxDegrees: 130 } }).success).toBe(false);
+  });
+
+  it("validates an existing prescription edit without requiring a reference recording", () => {
+    const edit = { patientId: validAssignment.patientId, prescriptionId: validAssignment.referenceMotionId,
+      title: validAssignment.title, instructions: validAssignment.instructions, patientInstructions: validAssignment.patientInstructions,
+      constraints: { ...validAssignment.constraints, repetitions: 5 } };
+    expect(prescriptionEditInputSchema.safeParse(edit).success).toBe(true);
+    expect(prescriptionEditInputSchema.safeParse({ ...edit, constraints: { ...edit.constraints, repetitions: 0 } }).success).toBe(false);
+    expect(prescriptionEditInputSchema.safeParse({ ...edit, patientId: "wrong" }).success).toBe(false);
   });
 
   it("rejects mismatched speed thresholds and malformed patients", () => {

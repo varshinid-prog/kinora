@@ -52,6 +52,7 @@ At `/login`, sign in with an email and password. There is no public signup or ro
 4. In **Practice**, verify the therapist reference and live camera remain visible in **Side by side** and **Combined overlay**. The solid line is tracked pose; the dashed phase target is only available when patient calibration and live tracking are valid. Side by side still works without calibration. Practice is not written to session history or progress.
 5. In **Start assessed session**, check current instruction, prescribed target and maximum, repetitions/sets, angle, tracking status and supported compensation feedback. Follow the prescribed comfortable movement and stop if there is discomfort. Low confidence pauses assessment; it must not guess. Finish the session to save the structured observations.
 6. Sign out and return as the therapist. Open Alex's session to verify the saved counts, target/limit flags, tracking quality, observed angles, supported compensation events and feedback. Check **Progress observations**. Then return as Alex and submit a fictional patient concern if testing that flow.
+7. To change Alex's existing active plan, open **Patients → Alex → Edit prescription**. Adjust dosage, target and quality limits, enabled rules, or instructions; the updated total is shown before saving. Choose **Save changes** without recording another reference. The separate **Replace reference** action is only for a new accepted recording. A successful edit returns to Alex's profile with confirmation. Completed sessions retain their captured prescription snapshot; sessions already in progress continue with the constraints they started with.
 
 ## Physical acceptance checklist
 
@@ -78,6 +79,7 @@ These checks establish engineering behavior only. Camera-derived angles, compens
 - **Calibration sample count stays low:** follow the displayed reason, center the full upper body, improve lighting, face the camera and hold a comfortable neutral posture. Do not loosen the confidence or stability requirement.
 - **Tracking is limited/lost:** bring the shoulders, hips and prescribed arm back into view. Assessment pauses when required landmarks are unreliable.
 - **Save fails:** keep the tab open. Assignment retry retains the accepted reference; assessed session retry retains the same summary in memory/session storage. Confirm whether the success message appeared before retrying. Closing the tab or clearing storage can lose an unsaved session draft.
+- **Assignment button is disabled:** the new-assignment form requires both a selected patient and an accepted reference. The hint below the button identifies the missing prerequisite. To change an existing prescription, open **Edit prescription** from that patient's active plan; do not use **Create assignment**.
 - **3D twin is unavailable:** confirm Alex has a valid saved calibration. Use the original 2D reference and live assessment fallback while investigating WebGL/model errors.
 - **Updated local route is missing:** restart `npm run dev` from this checkout and reload `http://localhost:3000`.
 

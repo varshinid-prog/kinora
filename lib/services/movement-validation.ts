@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ExerciseConstraints, ExercisePrescription, SessionSummary } from "@/types/contracts";
+import { prescriptionHistorySnapshotSchema, type ExerciseConstraints, type ExercisePrescription, type SessionSummary } from "@/types/contracts";
 import { validateReferenceMotion } from "@/lib/motion/reference";
 
 export const compensationEventSchema = z.object({
@@ -48,6 +48,7 @@ export const sessionSummarySchema = z.object({
   trackingQuality: z.number().finite().min(0).max(1),
   stoppedByPatient: z.boolean(),
   reportedDiscomfort: z.boolean(),
+  prescriptionSnapshot: prescriptionHistorySnapshotSchema.optional(),
 }).strict();
 
 export type SessionValidation = { ok: true; summary: SessionSummary } | { ok: false; message: string };
@@ -76,9 +77,14 @@ export function validatePatientSessionSummary(value: unknown, patientId: string,
   const summary = parsed.data;
   const started = Date.parse(summary.startedAt);
   const ended = Date.parse(summary.endedAt);
-  const maxRepetitions = prescription.constraints.sets * prescription.constraints.repetitions;
+  const snapshot = summary.prescriptionSnapshot;
+  const activeConstraints = snapshot?.constraints ?? prescription.constraints;
+  const maxRepetitions = activeConstraints.sets * activeConstraints.repetitions;
   if (summary.patientId !== patientId || summary.patientId !== prescription.patientId || summary.prescriptionId !== prescription.id) {
     return { ok: false, message: "Session results do not match this patient and prescription." };
+  }
+  if (snapshot && (snapshot.exerciseType !== prescription.exerciseType || snapshot.affectedSide !== prescription.affectedSide || snapshot.cameraView !== prescription.cameraView)) {
+    return { ok: false, message: "Session prescription snapshot does not match this exercise and anatomical side." };
   }
   if (ended < started || ended - started > 4 * 60 * 60 * 1000 || started > Date.now() + 5 * 60 * 1000) {
     return { ok: false, message: "Session timestamps are outside the accepted range." };

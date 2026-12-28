@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { digitalTwinProfileSchema, type SessionSummary } from "@/types/contracts";
+import { digitalTwinProfileSchema, prescriptionHistorySnapshotSchema, type SessionSummary } from "@/types/contracts";
 import { getPlatformAccount } from "@/lib/supabase/account";
 import { getServerSupabaseClient } from "@/lib/supabase/server";
 import { getPatientPrescriptionContext, toSessionPersistenceRows } from "@/lib/services/workflows";
@@ -75,14 +75,28 @@ export async function savePatientSession(value: unknown): Promise<SaveSessionRes
   if (!shape.success) return { ok: false, message: "Session results were invalid and were not saved." };
   const context = await getPatientPrescriptionContext(account.id, shape.data.prescriptionId);
   if (!context.ok) return { ok: false, message: "This active exercise is no longer available to your patient account." };
-  const checked = validatePatientSessionSummary(shape.data, context.value.prescription.patientId, context.value.prescription);
+  const historySnapshot = prescriptionHistorySnapshotSchema.safeParse(shape.data.prescriptionSnapshot ?? {
+    title: context.value.exercise.title,
+    instructions: context.value.exercise.instructions,
+    patientInstructions: context.value.instructions,
+    exerciseType: context.value.prescription.exerciseType,
+    affectedSide: context.value.prescription.affectedSide,
+    cameraView: context.value.prescription.cameraView,
+    constraints: context.value.prescription.constraints,
+    referenceMotionId: context.value.referenceMotion?.id ?? null,
+  });
+  if (!historySnapshot.success) return { ok: false, message: "The prescription context for this session could not be verified. The result remains available for retry." };
+  const sessionWithSnapshot = { ...shape.data, prescriptionSnapshot: historySnapshot.data };
+  const checked = validatePatientSessionSummary(sessionWithSnapshot, context.value.prescription.patientId,
+    { ...context.value.prescription, constraints: historySnapshot.data.constraints });
   if (!checked.ok) return { ok: false, message: checked.message };
   const supabase = await getServerSupabaseClient();
   if (!supabase) return { ok: false, message: "Session saving is not configured. Your result remains available for retry in this tab." };
   const rows = toSessionPersistenceRows(checked.summary as SessionSummary);
-  const { data, error } = await supabase.rpc("save_patient_session_summary", {
+  const { data, error } = await supabase.rpc("save_patient_session_with_snapshot", {
     p_session: rows.session,
     p_repetitions: rows.repetitions,
+    p_prescription_snapshot: historySnapshot.data,
   });
   if (error || typeof data !== "string" || data !== checked.summary.id) {
     return { ok: false, message: "Kinora could not save the completed observations. Your result is kept locally for retry." };

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReferenceMotion } from "@/types/contracts";
-import { interpolateReference, REFERENCE_HEIGHT, REFERENCE_WIDTH, validateReferenceMotion } from "@/lib/motion/reference";
-import { renderSkeleton } from "@/lib/pose/skeleton";
+import { interpolateReference, validateReferenceMotion } from "@/lib/motion/reference";
+import { DISPLAYED_JOINTS, SKELETON_CONNECTIONS } from "@/lib/pose/skeleton";
+import { stableSkeletonViewBox, updateSkeletonSvg } from "@/lib/pose/skeleton-svg";
 import cameraStyles from "@/components/pose/live-pose-tracker.module.css";
 import { playbackPosition, setPlaybackPosition, type PlaybackClock } from "@/lib/motion/playback-clock";
 import { FullscreenRegion } from "@/components/ui/fullscreen-region";
@@ -27,7 +28,7 @@ export function ReferenceMotionPlayer({ motion, synchronized, manageFullscreen =
 
 function ValidatedPlayer({ motion, synchronized, manageFullscreen, comparisonLayout }: { motion: ReferenceMotion; synchronized?: SynchronizedPlayback; manageFullscreen: boolean; comparisonLayout: boolean }) {
   const timelineId = useId();
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
   const synchronizedRef = useRef(synchronized);
   useEffect(() => { synchronizedRef.current = synchronized; }, [synchronized]);
   const cursor = useRef(0);
@@ -35,6 +36,12 @@ function ValidatedPlayer({ motion, synchronized, manageFullscreen, comparisonLay
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const duration = motion.durationMs;
+  const viewBox = useMemo(() => stableSkeletonViewBox(motion), [motion]);
+  const viewBoxValue = `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`;
+  const draw = useCallback((time: number) => {
+    const sample = interpolateReference(motion, time);
+    if (svg.current) updateSkeletonSvg(svg.current, sample ?? null, viewBox, true);
+  }, [motion, viewBox]);
   function seek(value: number) {
     const time = Math.max(0, Math.min(duration, value));
     cursor.current = time;
@@ -44,20 +51,10 @@ function ValidatedPlayer({ motion, synchronized, manageFullscreen, comparisonLay
       synchronized.onPositionChange(time);
       synchronized.onPlaybackChange(false);
     } else setPlaying(false);
-    if (canvas.current) {
-      const sample = interpolateReference(motion, time);
-      renderSkeleton(canvas.current, sample ? { timestampMs: sample.timestampMs, imageLandmarks: sample.landmarks, mirroredForDisplay: true } : null,
-        REFERENCE_WIDTH, REFERENCE_HEIGHT);
-    }
+    draw(time);
   }
 
   useEffect(() => {
-    const draw = (time: number) => {
-      const sample = interpolateReference(motion, time);
-      if (canvas.current) renderSkeleton(canvas.current, sample
-        ? { timestampMs: sample.timestampMs, imageLandmarks: sample.landmarks, mirroredForDisplay: true } : null,
-      REFERENCE_WIDTH, REFERENCE_HEIGHT);
-    };
     draw(cursor.current);
     const initialSync = synchronizedRef.current;
     const isPlaying = initialSync?.playing ?? playing;
@@ -94,14 +91,20 @@ function ValidatedPlayer({ motion, synchronized, manageFullscreen, comparisonLay
       window.removeEventListener("pagehide", hide);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [motion, duration, speed, playing, synchronized?.clock, synchronized?.playing, synchronized?.speed]);
+  }, [motion, duration, speed, playing, synchronized?.clock, synchronized?.playing, synchronized?.speed, viewBox, draw]);
 
   const isPlaying = synchronized?.playing ?? playing;
   const currentPosition = synchronized?.positionMs ?? position;
 
   const player = <section className={styles.player} aria-label="Reference skeletal playback">
-    <div className={cameraStyles.cameraHeading}><h2>Skeletal playback</h2><span className={cameraStyles.mirrorLabel}>Mirrored · pose only</span></div>
-    <div className={`${cameraStyles.surface} ${comparisonLayout ? "kinora-comparison-stage" : ""}`}><canvas ref={canvas} width={REFERENCE_WIDTH} height={REFERENCE_HEIGHT} className={cameraStyles.overlay} role="img" aria-label="Mirrored recorded skeletal reference" /></div>
+    <div className={styles.playerHeading}><h2>Skeletal playback</h2><span>Mirrored · pose only</span></div>
+    <div className={`${styles.surface} ${comparisonLayout ? "kinora-comparison-stage" : ""}`}>
+      <svg ref={svg} className={styles.skeleton} viewBox={viewBoxValue} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mirrored recorded skeletal reference">
+        {SKELETON_CONNECTIONS.map(([from, to]) => <line key={`outer-${from}-${to}`} data-bone-outer={`${from}:${to}`} aria-hidden="true" />)}
+        {SKELETON_CONNECTIONS.map(([from, to]) => <line key={`inner-${from}-${to}`} data-bone-inner={`${from}:${to}`} aria-hidden="true" />)}
+        {Array.from(DISPLAYED_JOINTS).map((name) => <circle key={name} data-joint={name} r=".008" aria-hidden="true" />)}
+      </svg>
+    </div>
     <div className={`${styles.timeline} ${synchronized ? styles.syncedControls : ""}`}>
       <label htmlFor={timelineId}>Playback position</label>
       <output>{(currentPosition / 1000).toFixed(1)}s / {(duration / 1000).toFixed(1)}s</output>
@@ -126,7 +129,7 @@ function ValidatedPlayer({ motion, synchronized, manageFullscreen, comparisonLay
         </select>
       </label>
     </div>
-    <p className={cameraStyles.description}>{motion.frames.length} sampled poses · {motion.affectedSide === "bilateral" ? "Both arms" : `Anatomical ${motion.affectedSide}`} · projected 2D reference, not a clinical measurement.</p>
+    <p className={styles.description}>{motion.frames.length} sampled poses · {motion.affectedSide === "bilateral" ? "Both arms" : `Anatomical ${motion.affectedSide}`} · projected 2D reference, not a clinical measurement.</p>
   </section>;
   return manageFullscreen ? <FullscreenRegion label="therapist reference playback" className={styles.fullscreen}>{player}</FullscreenRegion> : player;
 }

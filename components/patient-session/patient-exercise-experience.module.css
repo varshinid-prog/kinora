@@ -24,8 +24,8 @@
 .emptyReference { min-height: 10rem; display: grid; place-items: center; padding: 1rem; border: 1px solid var(--line); color: var(--ink-soft); background: var(--paper); }
 .practiceNote { border-color: var(--teal); }
 .liveFullscreen[data-fullscreen-active="true"] .liveComparison { align-items: stretch; }
-.liveFullscreen[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(30vh, 320px); min-height: 190px; aspect-ratio: 16 / 9; }
+.liveFullscreen[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(42vh, 640px); min-height: 260px; aspect-ratio: 16 / 9; }
 @media (max-width: 900px) { .liveComparison { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 520px) { .modes { display: grid; grid-template-columns: minmax(0,1fr); width: 100%; } .modes button, .calibrateButton { width: 100%; } .toolbar > .calibrateButton { width: 100%; } .viewToggle { width: 100%; } .viewToggle button { flex: 1 1 auto; } .layoutChoice { width: 100%; justify-items: stretch; } .layoutChoice p { text-align: start; } }
-@media (max-width: 900px) { .liveFullscreen[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(28vh, 260px); min-height: 170px; } }
+@media (max-width: 900px) { .liveFullscreen[data-fullscreen-active="true"] :global(.kinora-comparison-stage) { height: min(36vh, 420px); min-height: 210px; } }
 @media (prefers-reduced-motion: reduce) { .liveComparison { transition: none; } }

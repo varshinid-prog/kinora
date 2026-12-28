@@ -38,7 +38,8 @@ h1 { max-width: 900px; margin: 0; font-size: clamp(2.8rem, 7vw, 6.1rem); line-he
 .password-toggle:disabled { opacity: .65; cursor: not-allowed; }
 .auth-submit { min-height: 48px; width: fit-content; border: 0; border-radius: var(--radius); padding: .65rem 1.2rem; color: var(--surface); background: var(--teal); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
 .auth-submit:hover:not(:disabled) { background: var(--ink); }
-.auth-submit:disabled { cursor: wait; opacity: .7; }
+.auth-submit:disabled { cursor: not-allowed; opacity: .7; }
+.auth-submit[aria-busy="true"] { cursor: wait; }
 .auth-notice { margin: 0; border-left: 3px solid var(--teal); padding: .8rem 1rem; background: var(--surface); color: var(--ink-soft); font-size: .9rem; }
 .auth-notice p { margin: 0; }
 .auth-notice-error { border-color: #a7492b; }
@@ -98,6 +99,8 @@ a.data-row:hover { background: rgb(220 235 229 / 38%); }
 .workflow-field input, .workflow-field textarea, .workflow-field select { width: 100%; min-height: 46px; border: 1px solid #9eaea8; border-radius: var(--radius); padding: .65rem .75rem; color: var(--ink); background: var(--surface); font: inherit; font-weight: 400; }
 .workflow-field textarea { resize: vertical; }
 .workflow-field small { color: var(--ink-soft); font-size: .75rem; font-weight: 400; }
+.workflow-field input[aria-invalid="true"], .workflow-field textarea[aria-invalid="true"], .workflow-field select[aria-invalid="true"] { border-color: var(--rust); }
+.workflow-field .field-error, .field-error { color: var(--rust); font-size: .85rem; font-weight: 600; }
 .workflow-field input:focus-visible, .workflow-field textarea:focus-visible, .workflow-field select:focus-visible { outline: 3px solid #b45b31; outline-offset: 3px; }
 .form-group { display: grid; gap: 1rem; min-width: 0; border: 0; border-top: 1px solid var(--line); padding: 1.1rem 0 0; margin: .7rem 0; }
 .form-group legend { padding: 0 .65rem 0 0; font: 400 1.4rem Georgia, "Times New Roman", serif; }
@@ -126,6 +129,7 @@ a.data-row:hover { background: rgb(220 235 229 / 38%); }
 .prescription-review { margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
 .prescription-review .data-row { border-bottom: 0; }
 .prescription-review > section { margin-bottom: 1.5rem; }
+.prescription-actions { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding: .2rem 0 .6rem; }
 .session-review { border-top: 1px solid var(--line); padding: .75rem 0; }
 .session-review summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; cursor: pointer; list-style-position: inside; }
 .session-review summary > span:first-of-type { display: grid; gap: .1rem; }
