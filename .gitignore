@@ -3,6 +3,8 @@ node_modules/
 .vercel/
 out/
 coverage/
+public/vendor/mediapipe/*/vision_wasm*.js
+public/vendor/mediapipe/*/vision_wasm*.wasm
 .env*
 !.env.example
 npm-debug.log*

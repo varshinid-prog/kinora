@@ -1,0 +1,13 @@
+{
+  "version": "0.10.32",
+  "publicBase": "/vendor/mediapipe/0.10.32",
+  "wasmFiles": [
+    "vision_wasm_internal.js",
+    "vision_wasm_internal.wasm",
+    "vision_wasm_nosimd_internal.js",
+    "vision_wasm_nosimd_internal.wasm"
+  ],
+  "modelFile": "pose_landmarker_lite.task",
+  "modelSource": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+  "modelSha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+}

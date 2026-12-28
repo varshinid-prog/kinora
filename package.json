@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/sync-mediapipe-assets.mjs",
+    "predev": "node scripts/sync-mediapipe-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/sync-mediapipe-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -12,11 +15,16 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "6.0.0",
+    "@fontsource-variable/newsreader": "6.0.0",
+    "@mediapipe/tasks-vision": "0.10.32",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "@vercel/analytics": "2.0.1",
     "next": "^16.5.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "three": "0.188.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -24,6 +32,7 @@
     "@types/node": "^22.15.30",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
+    "@types/three": "0.188.0",
     "eslint": "^9.29.0",
     "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4.1.10",
